@@ -41,10 +41,13 @@ const BANK = '(?:bank(?:ing)?(?: account)? (?:details|numbers?|info(?:rmation)?)
 const SECRET = '(?:bank(?:ing)?(?: account)? (?:login|password)|(?:(?:credit|debit|atm|bank) )?card (?:numbers?|details|info(?:rmation)?|pin)|cvv)\\b';
 const IDENTITY = '(?:cnic|passport(?![- ]size)|national id(?:entity)?(?: card)?|social security number|ssn)\\b';
 const BANK_DETAILS = any(`${TO_YOU}${words(4)}${BANK}`);
+const HAND_OVER = '(?:send|share|give|forward|tell|message|text|whats ?app|dm|e-?mail)';
 const SECRETS = any(
   `${TO_YOU}${words(4)}${SECRET}`,
   // typing a one-time code or password into a portal is normal; handing it to a person is not
-  '\\b(?:send|share|give|forward|tell|message|text|whats ?app|dm|e-?mail)(?: us| me)?(?: with)? (?:the|your) (?:otp|password)\\b(?! (?:to your|reset))',
+  `\\b${HAND_OVER}(?: us| me)?(?: with)? (?:(?:the|your) otp|your password)\\b(?! (?:to your|reset))`,
+  // "the password" is ordinary IT work unless it is to come to the writer
+  `\\b${HAND_OVER} (?:(?:us|me) the password\\b|the password to (?:us|me)\\b)`,
 );
 const ID_DETAILS = any(`${TO_YOU}${words(4)}${IDENTITY}`);
 
@@ -64,13 +67,13 @@ const TOO_EASY = /\bno (?:prior |previous )?(?:experience|skills?)\b|\beasy (?:m
 const MINIMUM = { day: 150, daily: 150, week: 1000, weekly: 1000 };
 
 // --- anti-fraud notices ---
-const NOTICE = /(?<!\b(?:not|no) (?:a )?)\b(?:beware|fraud(?:ulent|sters?)?|scam(?:s|mers?)?|phishing|impersonat\w{1,4}|ignore|report (?:any|anyone|such)|be (?:wary|cautious|careful|aware|vigilant) of|we (?:will )?never)\b/i;
+const NOTICE = /(?<!\b(?:not|no) (?:a )?)\b(?:beware|fraud(?:ulent|sters?)?|scam(?:s|mers?)?|phishing|impersonat\w{1,4}|ignore|report (?:any|anyone|such)|be (?:wary|cautious|careful|aware|vigilant) of|we (?:will )?never(?=\b.{0,80}?\b(?:ask|request|requir|charg|demand)))\b/i;
 // Once a notice has appeared, wording that describes what others do is part of the warning.
 const DESCRIPTIVE = /^\W*(?:(?:typically|then|also|often|usually|sometimes),? )?(?:they|these|those|such|some|individuals|people|persons|candidates|applicants|victims|fraudsters|scammers|recruiters|fake|someone|anyone)\b|\b(?:may|might|could|will|would|can|are|is|were|have been)(?: \w{1,12}ly| then| also| even)?(?: be)? (?:asked?|asking|told|requested?|requesting)\b|\bposing as\b/i;
 // "To avoid scams, pay ... only to us" is a demand dressed up as a warning.
 const PRETEXT = /^\W*to (?:avoid|prevent) (?:scams?|fraud)\b[^,]{0,30}, ?(?:please |kindly )?(?:pay|send|transfer|submit|share|provide)\b/i;
 // a line that leaves "we will never ..." to be finished by the list below it
-const NEVER_LEAD = /\bnever\b.{0,80}\b(?:to|ask(?: you)?|request|never) ?:?$/i;
+const NEVER_LEAD = /\bnever(?: ?:|\b.{0,80}\b(?:to|ask(?: you)?|request) ?:?)$/i;
 
 // --- reasons to ignore a match ---
 // "before" is up to WINDOW characters of the same sentence ahead of the match.

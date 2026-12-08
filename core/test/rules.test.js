@@ -276,3 +276,26 @@ test('round 2: no excuse covers OTP, PIN, CVV or password requests', () => {
   ]) assert.deepEqual(forcing(text), ['bank_details'], text);
   assert.deepEqual(forcing('Enter your password to log in to the portal.'), []);
 });
+
+test('round 3: an unrelated "we never" does not hide a demand', () => {
+  for (const text of [
+    'We never stop growing. Candidates must pay a $50 registration fee.',
+    'We never stop growing. Applicants must send us your bank details.',
+    'We never stop growing. Candidates must send your CNIC.',
+    'We never stop growing, so pay a $50 registration fee.',
+    'We never fail to deliver, so send us your OTP.',
+    'We never close: send your bank details and card PIN.',
+    'send us your password',
+    'send the password to us',
+  ]) assert.ok(forcing(text).length, text);
+});
+
+test('round 3: "will never:" lists and password duties do not force', () => {
+  for (const text of [
+    'Acme will never:\n- ask you to pay a registration fee',
+    'Genuine recruiters will never:\n1. Ask you to pay a registration fee',
+    'Duties: send the password to new starters.',
+    'Share the password with your team only via the vault.',
+    'give the password to users.',
+  ]) assert.deepEqual(forcing(text), [], text);
+});
