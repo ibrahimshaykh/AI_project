@@ -1,6 +1,6 @@
 // Red-flag rules for job postings. Plain ES module with no platform APIs.
 // A false "Likely scam" harms a genuine employer, so precision beats recall: a forcing flag
-// needs a clear demand aimed at the applicant, and anti-fraud notices are never searched.
+// needs a clear demand aimed at the applicant, and wording that only warns about one is excused.
 // All gaps in the patterns are bounded, so long input cannot cause runaway backtracking.
 
 const re = (source) => new RegExp(source, 'i');
@@ -70,10 +70,26 @@ const MINIMUM = { day: 150, daily: 150, week: 1000, weekly: 1000 };
 const NOTICE = /(?<!\b(?:not|no) (?:a )?)\b(?:beware|fraud(?:ulent|sters?)?|scam(?:s|mers?)?|phishing|impersonat\w{1,4}|ignore|report (?:any|anyone|such)|be (?:wary|cautious|careful|aware|vigilant) of|we (?:will )?never(?=\b.{0,80}?\b(?:ask|request|requir|charg|demand)))\b/i;
 // Once a notice has appeared, wording that describes what others do is part of the warning.
 const DESCRIPTIVE = /^\W*(?:(?:typically|then|also|often|usually|sometimes),? )?(?:they|these|those|such|some|individuals|people|persons|candidates|applicants|victims|fraudsters|scammers|recruiters|fake|someone|anyone)\b|\b(?:may|might|could|will|would|can|are|is|were|have been)(?: \w{1,12}ly| then| also| even)?(?: be)? (?:asked?|asking|told|requested?|requesting)\b|\bposing as\b/i;
-// "To avoid scams, pay ... only to us" is a demand dressed up as a warning.
-const PRETEXT = /^\W*to (?:avoid|prevent) (?:scams?|fraud)\b[^,]{0,30}, ?(?:please |kindly )?(?:pay|send|transfer|submit|share|provide)\b/i;
+// A notice word does not excuse the whole sentence: "Ignore other recruiters and pay us" is a demand.
+// In such a sentence a match is excused only if the words ahead of it report what someone else asks,
+// "asking you to (register and) ..." ...
+const REPORTED = /\b(?:ask(?:s|ed|ing)?|request(?:s|ed|ing)?|tell(?:s|ing)?|told|instruct(?:s|ed|ing)?|requir(?:es?|ed|ing)|demand(?:s|ed|ing)?|want(?:s|ed|ing)?|urg(?:es?|ed|ing)|pressur(?:es?|ed|ing)) (?:[\w'-]+ ){0,3}?(?:to|that you(?: must| should)?) (?:[^,;:]{0,40}?\b(?:and|or) )?(?:then )?$/i;
+// ... or if its own clause (after the last comma, colon, "so" or "but") describes the scam.
+const CLAUSE_BREAK = /[,;:]| so | but /i;
+const DESCRIBING = /\b(?:who|that|which|where|if|when|whether|they|claim(?:s|ing)?|say(?:s|ing)?|promis(?:es?|ing)|offering|may|might|could|would)\b/i;
 // a line that leaves "we will never ..." to be finished by the list below it
 const NEVER_LEAD = /\bnever(?: ?:|\b.{0,80}\b(?:to|ask(?: you)?|request) ?:?)$/i;
+// the same lead-in and its list run together on one line: "we will never ask you to: - ..."
+const NEVER_LIST = /\bnever(?:\b[^:]{0,80}?\b(?:to|ask(?: you)?|request))? ?:? (?:[-*–]|1[.)]) /i;
+
+// Flattened text (a right-click selection, reflowed input) has lost its line breaks. A capitalised
+// start of a demand after an ordinary lower-case word is taken to have begun a line.
+const LOST_BREAK = new RegExp('(?<=(?:^| )[a-z0-9$][a-z0-9,\'’-]{0,20})'
+  + '(?<!(?:^| )(?:to|you|or|and|not|never|nor|ever|please|kindly|the|a|an|we|can|will)) '
+  + '(?=(?:(?:Please|Kindly|Send|Pay|Share|Provide|Submit|Transfer|Deposit|Buy|Purchase|Email|Upload|Attach'
+  + '|To (?:apply|start|begin|proceed|secure|join|process|confirm|register|continue))\\b'
+  + '|(?:Registration|Training|Joining|Application|Processing|Verification|Activation) (?:[Ff]ees?|[Dd]eposit|[Cc]harges) ?[:=–-]))');
+const LINES = new RegExp(`\\r?\\n|(?=•)|${LOST_BREAK.source}`);
 
 // --- reasons to ignore a match ---
 // "before" is up to WINDOW characters of the same sentence ahead of the match.
@@ -111,25 +127,36 @@ const bankExcused = (hit) => negated(hit) || AFTER_HIRE.test(hit.sentence)
   || SCRIPT.test(hit.before + hit.match);
 const idExcused = (hit) => bankExcused(hit) || ID_CHECK.test(hit.sentence);
 
-// Sentences and list items, leaving out anti-fraud notices and the lists they introduce.
+// A match inside a warning: part of a "never" list, or reported rather than asked.
+function warnedAgainst({ notice, listFrom, plain }, index, before) {
+  if (listFrom >= 0 && index > listFrom) return true;
+  return notice && (REPORTED.test(before) || DESCRIBING.test(before.split(CLAUSE_BREAK).pop()));
+}
+
+// Sentences and list items, leaving out descriptions that follow an anti-fraud notice and the
+// lists a notice introduces.
 function readableSentences(source) {
   const sentences = [];
   let warned = false; // an anti-fraud notice has appeared
   let inList = false; // under "we will never ask you to:"
-  for (const line of source.split(/\r?\n|(?=•)/)) {
+  for (const line of source.split(LINES)) {
     const trimmed = line.trimEnd();
     if (!trimmed) continue;
     if (inList && /^\s*(?:•|[-*·–] |\d{1,2}[.)] )/.test(line)) continue;
     const colon = trimmed.endsWith(':');
     inList = NEVER_LEAD.test(trimmed);
-    for (const raw of line.split(/[!?;]+|(?<!\brs)\.(?=\s|$)/i)) {
+    // "Rs." and a list number such as "1." do not end a sentence.
+    for (const raw of line.split(/[!?;]+|(?<!\brs|(?:^|[\s:])[1-9])\.(?=\s|$)/i)) {
       if (!raw.trim()) continue;
       // Same length as the raw sentence, so match positions carry over.
       const plain = raw.replace(/’/g, "'").replace(/\s/g, ' ');
-      const notice = NOTICE.test(plain) && !PRETEXT.test(plain);
+      const notice = NOTICE.test(plain);
       warned ||= notice;
       if (colon && (notice || negated({ before: plain }))) inList = true;
-      if (!notice && !(warned && DESCRIPTIVE.test(plain))) sentences.push({ raw, plain });
+      // A notice sentence is judged match by match; other descriptions after a notice are skipped.
+      if (notice || !(warned && DESCRIPTIVE.test(plain))) {
+        sentences.push({ raw, plain, notice, listFrom: plain.search(NEVER_LIST) });
+      }
     }
   }
   return sentences;
@@ -137,7 +164,8 @@ function readableSentences(source) {
 
 // First match of the pattern in any sentence that is not excused, as a snippet of the raw text.
 function find(sentences, pattern, excused) {
-  for (const { raw, plain } of sentences) {
+  for (const sentence of sentences) {
+    const { raw, plain } = sentence;
     // matchAll copies the pattern, far too slow for thousands of tiny sentences: look first.
     if (plain.search(pattern) < 0) continue;
     for (const m of plain.matchAll(pattern)) {
@@ -148,7 +176,7 @@ function find(sentences, pattern, excused) {
         sentence: plain.slice(Math.max(0, m.index - WINDOW), end + WINDOW),
         groups: m,
       };
-      if (!excused(hit)) return raw.slice(m.index, end).trim();
+      if (!warnedAgainst(sentence, m.index, hit.before) && !excused(hit)) return raw.slice(m.index, end).trim();
     }
   }
   return null;

@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import { findRedFlags } from '../rules.js';
 
 const ids = (text) => findRedFlags(text).map((f) => f.id);
+const forcing = (text) => findRedFlags(text).filter((f) => f.forcesScam).map((f) => f.id);
+
+// Chrome's right-click selection and reflowed MCP input turn line breaks into spaces.
+const flatten = (text) => text.replace(/\s*\n\s*/g, ' ');
+const withFlat = (list) => [...new Set(list.flatMap((text) => [text, flatten(text)]))];
+// A demand must force as written, flattened, and under a notice heading in both forms.
+// (A bare "training fee" counts only when it is the whole text. Wording about third parties,
+// such as "Candidates must ...", is read as part of the warning once a notice has appeared.)
+const HEADINGS = ['Beware of fraudsters', 'Fraud alert', 'Beware of scams'];
+const THIRD_PARTY = /(?:^|\. )(?:Anyone|Candidates|Applicants)\b|\bare asked\b/;
+const demandForms = (text) => withFlat([text, ...(text === 'training fee' || THIRD_PARTY.test(text) ? []
+  : HEADINGS.map((heading) => `${heading}\n${text[0].toUpperCase()}${text.slice(1)}`))]);
+const assertForces = (list, expected) => {
+  const missed = list.flatMap(demandForms).filter((text) => (expected
+    ? String(forcing(text)) !== String(expected) : !forcing(text).length));
+  assert.deepEqual(missed, []);
+};
+const assertQuiet = (list) => assert.deepEqual(withFlat(list).filter((t) => forcing(t).length), []);
 
 const CASES = {
   fee: {
@@ -131,9 +149,10 @@ for (const [id, { forcesScam, yes, no }] of Object.entries(CASES)) {
       assert.ok(flag.label);
       assert.ok(flag.match && text.includes(flag.match), `snippet from raw text: ${flag.match}`);
     }
+    if (forcesScam) assertForces(yes);
   });
   test(`${id}: does not match`, () => {
-    assert.deepEqual(no.filter((text) => ids(text).includes(id)), []);
+    assert.deepEqual(withFlat(no).filter((text) => ids(text).includes(id)), []);
   });
 }
 
@@ -150,8 +169,6 @@ test('50,000 characters stay fast', () => {
   assert.ok(ms < 3000, `took ${ms} ms`);
 });
 
-const forcing = (text) => findRedFlags(text).filter((f) => f.forcesScam).map((f) => f.id);
-
 test('review C1: anti-fraud notices are not flagged', () => {
   const notices = [
     'We will never ask you to:\n- pay a registration fee\n- send your bank details',
@@ -164,16 +181,16 @@ test('review C1: anti-fraud notices are not flagged', () => {
     'Any request for a registration fee is fraudulent.',
     'We never, ever (under any circumstances whatsoever, at any stage of hiring) ask you to pay a registration fee.',
   ];
-  assert.deepEqual(notices.filter((t) => forcing(t).length), []);
+  assertQuiet(notices);
 });
 
 test('review C1: a direct demand after a notice still flags', () => {
-  for (const text of [
+  assertForces([
     'Beware of scams. Pay a registration fee of $20 to start.',
     'We will never ask you to:\n- pay a registration fee\n\nTo apply, pay a registration fee of $20.',
     'Beware of recruitment fraud.\n\nPlease send your bank details to us.',
     'Requirements:\n- pay a registration fee\n- send your bank details',
-  ]) assert.ok(forcing(text).length, text);
+  ]);
 });
 
 test('review C2: a fee noun without a demand is not flagged', () => {
@@ -197,7 +214,7 @@ test('review C2: a fee noun without a demand is not flagged', () => {
     'You will order the welcome pack for new starters.',
     'Help people pay a deposit on their first home.',
   ];
-  assert.deepEqual(ordinary.filter((t) => forcing(t).length), []);
+  assertQuiet(ordinary);
 });
 
 test('review I2: after-hire, script and login wording is not flagged', () => {
@@ -209,12 +226,12 @@ test('review I2: after-hire, script and login wording is not flagged', () => {
     'Script: "Can you please confirm your account number?"',
     'Click Apply and upload your CV. Enter your OTP to verify your portal login.',
   ];
-  assert.deepEqual(ordinary.filter((t) => forcing(t).length), []);
+  assertQuiet(ordinary);
   assert.deepEqual(forcing('Share your OTP with our agent.'), ['bank_details']);
 });
 
 test('review minors: excuses do not hide real demands', () => {
-  for (const text of [
+  assertForces([
     'Anyone can apply, we ask a registration fee.',
     'Be careful to fill the form and pay the registration fee.',
     'For users interested pay a registration fee.',
@@ -226,15 +243,15 @@ test('review minors: excuses do not hide real demands', () => {
     'Pay Rs. 2000 registration charges',
     'Registration fee: Rs. 2000',
     'You must purchase the training kit.',
-  ]) assert.ok(forcing(text).length, text);
+  ]);
 });
 
 test('genuine costs are not flagged, an online payment demand is', () => {
-  for (const text of [
+  assertQuiet([
     'You can pay your gym membership fees through salary sacrifice.',
     'We offer to pay your registration fees.',
     'You must pay the annual registration fee to your professional body.',
-  ]) assert.deepEqual(forcing(text), [], text);
+  ]);
   assert.deepEqual(forcing('Pay your registration fee online.'), ['fee']);
 });
 
@@ -249,20 +266,20 @@ test('round 2: descriptive wording after a fraud notice does not force', () => {
     'We will never:\n- ask you to pay a registration fee',
     'Scam notice\n\nOur team is growing.\n\nYou might be told to send your bank details.',
   ];
-  assert.deepEqual(notices.filter((t) => forcing(t).length), []);
+  assertQuiet(notices);
 });
 
 test('round 2: a plain demand after a notice still forces', () => {
-  for (const text of [
+  assertForces([
     'Beware of fraudulent offers. Pay a $50 registration fee.',
     'Fraud alert\n\nSend your bank details.',
     'We will never ask you to\n- pay a registration fee\nSend your bank details.',
     'To avoid scams, pay the registration fee only to our official account.',
-  ]) assert.ok(forcing(text).length, text);
+  ]);
 });
 
 test('round 2: no excuse covers OTP, PIN, CVV or password requests', () => {
-  for (const text of [
+  assertForces([
     'Send us your OTP for payroll.',
     'Share your card PIN and CVV for payroll.',
     'Send us your OTP after selection.',
@@ -273,12 +290,12 @@ test('round 2: no excuse covers OTP, PIN, CVV or password requests', () => {
     'Send your bank details now for payroll.',
     'We say: send your bank details now',
     'Can you please confirm your CNIC and send your bank details',
-  ]) assert.deepEqual(forcing(text), ['bank_details'], text);
+  ], ['bank_details']);
   assert.deepEqual(forcing('Enter your password to log in to the portal.'), []);
 });
 
 test('round 3: an unrelated "we never" does not hide a demand', () => {
-  for (const text of [
+  assertForces([
     'We never stop growing. Candidates must pay a $50 registration fee.',
     'We never stop growing. Applicants must send us your bank details.',
     'We never stop growing. Candidates must send your CNIC.',
@@ -287,24 +304,24 @@ test('round 3: an unrelated "we never" does not hide a demand', () => {
     'We never close: send your bank details and card PIN.',
     'send us your password',
     'send the password to us',
-  ]) assert.ok(forcing(text).length, text);
+  ]);
 });
 
 test('round 3: "will never:" lists and password duties do not force', () => {
-  for (const text of [
+  assertQuiet([
     'Acme will never:\n- ask you to pay a registration fee',
     'Genuine recruiters will never:\n1. Ask you to pay a registration fee',
     'Duties: send the password to new starters.',
     'Share the password with your team only via the vault.',
     'give the password to users.',
-  ]) assert.deepEqual(forcing(text), [], text);
+  ]);
 });
 
 test('a password reset link or request is not a demand for the password', () => {
-  for (const text of [
+  assertQuiet([
     'Send us the password reset link if you are locked out.',
     'Users will email us the password reset requests.',
-  ]) assert.deepEqual(forcing(text), [], text);
+  ]);
   assert.deepEqual(forcing('Send us the password.'), ['bank_details']);
 });
 
@@ -325,4 +342,38 @@ test('50,000 characters of tiny lines or bullets are checked quickly, demands st
     assert.ok(best < 150, `${JSON.stringify(unit)} took ${best.toFixed(0)} ms`);
     assert.deepEqual(ids(`${text.slice(demand.length + 2)}\n${demand}\n`), ['fee']);
   }
+});
+
+test('final review: a notice word in the same sentence does not hide a demand', () => {
+  assertForces([
+    'Ignore other recruiters and pay a registration fee of $50 to start today',
+    'Beware of fake agents, kindly send your bank account details to our HR',
+    'Scammers are everywhere, so pay the registration fee of $50 only to our official account',
+  ]);
+});
+
+test('final review: a demand on the line after a notice or never-list survives flattening', () => {
+  assertForces(['Beware of fraudsters\nSend your bank account details to start'], ['bank_details']);
+  for (const text of [
+    'We will never ask you to:\n- pay a registration fee\nPlease send your bank details to us.',
+    'We will never ask you to:\n• pay a registration fee\nTo apply, pay a registration fee of $20.',
+    'We will never ask you to\n- pay a registration fee\nRegistration fee: Rs. 2000',
+    'Beware of scams. They may ask you for money\nPay a registration fee of $20 to start.',
+  ]) assert.ok(forcing(text).length && forcing(flatten(text)).length, text);
+});
+
+test('final review: notices in other wordings stay quiet, flattened too', () => {
+  assertQuiet([
+    'Beware of fraudsters who ask you to pay a registration fee.',
+    'Beware of job offers where you have to pay a registration fee.',
+    'Beware of anyone asking you to register and pay a registration fee.',
+    'Requests to pay a registration fee are a scam.',
+    'Fraud warning: criminals instruct applicants to send your bank details.',
+    'Genuine recruiters will never:\n1. Ask you to pay a registration fee\n2. Ask you to send your bank details',
+    'We will never ask you to:\n- attend an interview in a hotel room or any other private place\n'
+      + '- hand over original certificates to a person you have not met in our office\n'
+      + '- pay a registration fee\n- send your bank details',
+    'Our recruiters will never ask you to Pay a registration fee.',
+    'We Will Never Ask You To Pay A Registration Fee',
+  ]);
 });
