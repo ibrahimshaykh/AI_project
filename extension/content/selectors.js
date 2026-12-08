@@ -8,7 +8,9 @@ export const SELECTORS = {
 
 // The first visible element with text; LinkedIn can keep hidden copies around.
 export function findElement(doc, field) {
-  for (const selector of SELECTORS[field]) {
+  // a bare h1 is the job title only on a single job's page; elsewhere it is a page heading
+  const single = doc.location.pathname.startsWith('/jobs/view/');
+  for (const selector of SELECTORS[field].filter((s) => s !== 'h1' || single)) {
     for (const element of doc.querySelectorAll(selector)) {
       if (element.getClientRects().length && element.innerText.trim()) return element;
     }

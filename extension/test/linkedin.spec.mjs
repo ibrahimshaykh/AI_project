@@ -232,3 +232,106 @@ test('a 20,000 character description is checked', async ({ open }) => {
   });
   await expect(badge(page)).toHaveText('ScamShield: Likely scam');
 });
+
+// The two-pane view can update the title and company before the description.
+const retitle = (page, title, jobId) => page.evaluate(([title, jobId]) => {
+  if (jobId) history.replaceState({}, '', `/jobs/search/?currentJobId=${jobId}`);
+  if (title) document.querySelector('#detail h1').textContent = title;
+}, [title, jobId]);
+const redescribe = (page, text) => page.evaluate((text) => {
+  document.querySelector('.jobs-description__content').textContent = text;
+}, text);
+const hostDisplay = (page) => page.evaluate(() => {
+  const host = document.querySelector('scamshield-badge');
+  return host ? getComputedStyle(host).display : 'none';
+});
+
+test('a new title is never judged with the previous description', async ({ open }) => {
+  const page = await open('search', '/jobs/search/?currentJobId=1');
+  await page.evaluate(() => window.openJob('real'));
+  await expect(badge(page)).toHaveText('ScamShield: Looks real');
+
+  await retitle(page, 'Data Entry Clerk - Work From Home', 2);
+  for (let waited = 0; waited < 800; waited += 200) {
+    await page.waitForTimeout(200);
+    expect(await hostDisplay(page)).toBe('none');
+  }
+  await expect(page.locator('scamshield-badge')).toHaveCount(0);
+
+  await redescribe(page, 'Pay a registration fee to start immediately. Earn money from home.');
+  await expect(badge(page)).toHaveText('ScamShield: Likely scam');
+});
+
+test('the badge hides at once when the title or job changes', async ({ open }) => {
+  const page = await open('search', '/jobs/search/?currentJobId=1');
+  await expect(badge(page)).toBeVisible();
+  const afterChange = (change) => page.evaluate(async (change) => {
+    if (change === 'title') document.querySelector('#detail h1').textContent = 'Another job';
+    else {
+      history.replaceState({}, '', '/jobs/search/?currentJobId=2');
+      document.body.append(document.createElement('aside'));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 30)); // well inside the 250 ms debounce
+    return getComputedStyle(document.querySelector('scamshield-badge')).display;
+  }, change);
+  expect(await afterChange('title')).toBe('none');
+  await redescribe(page, 'We build analytics tools for hospitals with a friendly team of engineers.');
+  await expect(badge(page)).toBeVisible();
+  expect(await afterChange('job id')).toBe('none');
+});
+
+test('the same description under another job id stays blank', async ({ open }) => {
+  const page = await open('search', '/jobs/search/');
+  await expect(badge(page)).toBeVisible();
+  // LinkedIn adding the id of the job already open is not a change of job
+  await retitle(page, null, 1);
+  await page.evaluate(() => document.body.append(document.createElement('aside')));
+  await settle(page);
+  await expect(badge(page)).toBeVisible();
+
+  await retitle(page, null, 2);
+  await page.evaluate(() => document.body.append(document.createElement('aside')));
+  await settle(page);
+  await expect(page.locator('scamshield-badge')).toHaveCount(0);
+
+  // back on the job that was checked
+  await retitle(page, null, 1);
+  await page.evaluate(() => document.body.append(document.createElement('aside')));
+  await expect(badge(page)).toHaveText('ScamShield: Likely scam');
+});
+
+test('a bare h1 counts as the title only on a /jobs/view/ page', async ({ open }) => {
+  const bare = () => {
+    const heading = document.createElement('h1');
+    heading.textContent = 'Jobs for you';
+    const description = document.createElement('div');
+    description.className = 'description__text';
+    description.textContent = 'Pay a registration fee to start immediately.';
+    document.body.replaceChildren(heading, description);
+  };
+  const search = await open('unknown', '/jobs/search/');
+  await search.evaluate(bare);
+  await settle(search);
+  await expect(search.locator('scamshield-badge')).toHaveCount(0);
+
+  const view = await open('unknown', '/jobs/view/1/');
+  await view.evaluate(bare);
+  await expect(badge(view)).toHaveText('ScamShield: Likely scam');
+});
+
+// Without the extension: the script runs in a plain page with a chrome.runtime that always fails.
+base('loading the model is given up after 3 failures', async ({ page }) => {
+  await page.route('**/*', (route) => route.fulfill({ contentType: 'text/html', body: fixture('view-real') }));
+  await page.goto('https://www.linkedin.com/jobs/view/1/');
+  await page.evaluate(() => {
+    window.attempts = 0;
+    window.chrome = { runtime: { getURL: () => { window.attempts += 1; throw new Error('gone'); } } };
+  });
+  await page.addScriptTag({ path: `${EXTENSION}content/linkedin.js` });
+  for (let i = 0; i < 5; i += 1) {
+    await page.evaluate(() => document.body.append(document.createElement('aside')));
+    await page.waitForTimeout(400);
+  }
+  expect(await page.evaluate(() => window.attempts)).toBe(3);
+  await expect(page.locator('scamshield-badge')).toHaveCount(0);
+});

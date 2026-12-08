@@ -7,8 +7,11 @@
   const TONES = { 'Likely scam': 'scam', 'Looks real': 'real' };
 
   let loading;
+  let failures = 0;
   let badge;
   let shownText;
+  let checked; // job id, title and description last judged; kept while the badge is away
+  let heading; // the title element beside the badge, and its text at that time
   let timer;
   let waitingSince;
   let latest = 0;
@@ -25,7 +28,8 @@
       ]);
       return { ...selectors, check: createChecker(model).check, renderResult, NAME, url };
     })().catch((error) => {
-      loading = undefined;
+      failures += 1;
+      if (failures < 3) loading = undefined; // after that the failed load is kept: no more tries
       throw error;
     });
     return loading;
@@ -95,6 +99,12 @@
     };
   }
 
+  const jobId = () => new URLSearchParams(location.search).get('currentJobId')
+    ?? location.pathname.match(/^\/jobs\/view\/(?:[^/]*-)?(\d+)/)?.[1] ?? '';
+
+  // LinkedIn can add the id of the open job late, so a missing id is not a different one.
+  const otherJob = (id) => Boolean(id && checked.id && id !== checked.id);
+
   function remove() {
     badge?.host.remove();
     badge = undefined;
@@ -110,6 +120,11 @@
       // LinkedIn changes pages without reloading, so this script can outlive the jobs pages.
       const posting = location.pathname.startsWith('/jobs/') ? tools.readPosting(document) : null;
       if (!posting) return remove();
+      const job = jobId();
+      // The title can change before the description does. A new job beside the old description is
+      // not judged: no badge until the description changes (a repost with the same one stays blank).
+      if (checked && posting.description === checked.description
+        && (otherJob(job) || posting.title !== checked.title)) return remove();
       const text = [posting.title, posting.company, posting.description].join('\n');
       if (!badge || text !== shownText) {
         const result = tools.check(text);
@@ -117,13 +132,20 @@
         badge.show(result);
         shownText = text;
       }
-      badge.place(tools.findElement(document, 'title'));
+      checked = { id: job || checked?.id, title: posting.title, description: posting.description };
+      const element = tools.findElement(document, 'title');
+      heading = { element, text: element.textContent };
+      badge.place(element);
+      badge.host.hidden = false;
     } catch {
       remove();
     }
   }
 
   function schedule() {
+    // Hide a badge that may belong to another job at once; the run decides what comes next.
+    if (badge && (otherJob(jobId()) || !heading.element.isConnected
+      || heading.element.textContent !== heading.text)) badge.host.hidden = true;
     waitingSince ??= Date.now();
     if (Date.now() - waitingSince >= MAX_WAIT) return; // stop postponing; the pending run fires
     clearTimeout(timer);

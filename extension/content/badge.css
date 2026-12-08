@@ -1,6 +1,7 @@
 /* Used inside the badge's shadow root only. */
 /* !important here beats the page's rules for the element, and "all: initial" stops inheritance. */
 :host { all: initial !important; display: block !important; }
+:host([hidden]) { display: none !important; }
 
 button { font-family: 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
 button:focus-visible { outline: 3px solid #2a46ff; outline-offset: 2px; }
