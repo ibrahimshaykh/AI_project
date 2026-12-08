@@ -138,6 +138,8 @@ function readableSentences(source) {
 // First match of the pattern in any sentence that is not excused, as a snippet of the raw text.
 function find(sentences, pattern, excused) {
   for (const { raw, plain } of sentences) {
+    // matchAll copies the pattern, far too slow for thousands of tiny sentences: look first.
+    if (plain.search(pattern) < 0) continue;
     for (const m of plain.matchAll(pattern)) {
       const end = m.index + m[0].length;
       const hit = {

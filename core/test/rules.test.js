@@ -311,3 +311,18 @@ test('a password reset link or request is not a demand for the password', () => 
 test('asking for the password to your own account still forces', () => {
   assert.deepEqual(forcing('Send me the password to your email account'), ['bank_details']);
 });
+
+// Runs in a browser tab and in a Worker, so many tiny lines must not be slow.
+test('50,000 characters of tiny lines or bullets are checked quickly, demands still found', () => {
+  const demand = 'Pay a registration fee of $50.';
+  for (const unit of ['a\n', '•']) {
+    const text = unit.repeat(50_000 / unit.length);
+    const best = Math.min(...[1, 2, 3].map(() => {
+      const start = performance.now();
+      assert.deepEqual(findRedFlags(text), []);
+      return performance.now() - start;
+    }));
+    assert.ok(best < 150, `${JSON.stringify(unit)} took ${best.toFixed(0)} ms`);
+    assert.deepEqual(ids(`${text.slice(demand.length + 2)}\n${demand}\n`), ['fee']);
+  }
+});
