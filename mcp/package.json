@@ -16,13 +16,15 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "prepublishOnly": "node ../scripts/sync_core.mjs"
+    "prepublishOnly": "node ../scripts/sync_core.mjs",
+    "sync-core": "node ../scripts/sync_core.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "wrangler": "^4.171.1"
   }
 }

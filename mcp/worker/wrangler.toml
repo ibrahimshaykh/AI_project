@@ -9,3 +9,9 @@ logpush = false
 
 [observability]
 enabled = false
+
+# mcp/core is a copy: refresh it before every dev run and deploy, so a stale copy cannot ship.
+# Start wrangler in mcp/ (or mcp/worker/); elsewhere this fails and nothing is deployed.
+[build]
+command = "npm run sync-core"
+watch_dir = "../../core" # relative to this file

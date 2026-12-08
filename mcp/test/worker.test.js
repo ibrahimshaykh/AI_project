@@ -4,9 +4,10 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
@@ -27,6 +28,11 @@ const REAL = 'Senior Software Engineer We are a software company building analyt
   + 'part of an agile team. 5 years of Python, SQL, Git. Degree in computer science or equivalent. '
   + 'Health insurance, paid time off, retirement plan';
 
+// Left in the copied core to show that starting or deploying the Worker runs the sync.
+const STALE = new URL('../core/stale-marker.js', import.meta.url);
+const COPIED_MODEL = new URL('../core/model.json', import.meta.url);
+let copiedAt;
+
 const listening = () => new Promise((resolve) => {
   const socket = connect(PORT, 'localhost');
   socket.once('connect', () => { socket.destroy(); resolve(true); });
@@ -46,6 +52,8 @@ function stop() {
 
 before(async () => {
   assert.equal(await listening(), false, `port ${PORT} is already in use`);
+  writeFileSync(STALE, '// stale');
+  copiedAt = statSync(COPIED_MODEL).mtimeMs;
   const mcpFolder = fileURLToPath(new URL('..', import.meta.url));
   wrangler = spawn(process.execPath, [
     'node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--port', String(PORT),
@@ -70,6 +78,7 @@ before(async () => {
 }, { timeout: 90_000 });
 
 after(async () => {
+  rmSync(STALE, { force: true });
   await client.close();
   const closed = wrangler?.exitCode === null ? once(wrangler, 'close') : null;
   stop();
@@ -81,6 +90,12 @@ const call = (text) => client.callTool({ name: 'check_job_posting', arguments: {
 const post = (body, init = {}) => fetch(MCP, { method: 'POST', headers: HEADERS, body, ...init });
 const rpc = (text) => JSON.stringify({
   jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_job_posting', arguments: { text } },
+});
+
+test('starting the Worker syncs the core, without rewriting unchanged files', () => {
+  assert.equal(existsSync(STALE), false, 'mcp/core was not synced');
+  // Rewriting would pull files from under the other tests that are loading them.
+  assert.equal(statSync(COPIED_MODEL).mtimeMs, copiedAt);
 });
 
 test('GET / is one line of plain text with the privacy link', async () => {
@@ -134,6 +149,44 @@ test('a body over 200 KB gets 413, with or without a Content-Length', async () =
   const largest = rpc('a'.repeat(LIMIT - empty.length));
   assert.equal(largest.length, LIMIT);
   assert.equal((await post(largest)).status, 200);
+});
+
+// The local server never answers a body that stays incomplete, so a lying Content-Length is tried on
+// the Worker itself, bundled the way wrangler bundles it.
+test('413 whatever Content-Length claims, too large or too small', async () => {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL('../worker/index.js', import.meta.url))],
+    bundle: true, format: 'esm', write: false,
+  });
+  const { default: worker } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
+  const send = async (declared, body) => (await worker.fetch(new Request(MCP, {
+    method: 'POST', headers: { ...HEADERS, 'content-length': String(declared) }, body,
+  }))).status;
+  assert.equal(await send(10_000_000, rpc(REAL)), 413); // refused on the claim, unread
+  assert.equal(await send(20, rpc('a'.repeat(LIMIT))), 413); // counted while reading
+  assert.equal(await send(20, rpc(REAL)), 200); // a small lie about a small body changes nothing
+});
+
+test('JSON-RPC batches are refused, including one that cancels its own request', async () => {
+  const list = { jsonrpc: '2.0', id: 'a', method: 'tools/list' };
+  const cancel = { jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'a' } };
+  for (const batch of [[list, cancel], [list, { ...list, id: 'b' }], [list], []]) {
+    const response = await post(JSON.stringify(batch), { signal: AbortSignal.timeout(5000) });
+    assert.equal(response.status, 400, JSON.stringify(batch));
+    assert.equal((await response.json()).error.code, -32600);
+  }
+});
+
+test('a request with an Origin header is refused: browser pages are not supported', async () => {
+  for (const origin of ['https://example.com', `http://localhost:${PORT}`, 'null']) {
+    for (const [path, method] of [['/mcp', 'POST'], ['/mcp', 'OPTIONS'], ['/', 'GET']]) {
+      const body = method === 'POST' ? rpc(REAL) : undefined;
+      const response = await fetch(`${BASE}${path}`, { method, body, headers: { ...HEADERS, origin } });
+      assert.equal(response.status, 403, `${method} ${path} from ${origin}`);
+      assert.equal(response.headers.get('access-control-allow-origin'), null);
+      await response.body?.cancel();
+    }
+  }
 });
 
 test('malformed input gets a clean error, never a stack trace', async () => {

@@ -1,6 +1,7 @@
 // ScamShield as an online MCP server (Cloudflare Workers), over stateless streamable HTTP.
 // Privacy: request bodies and posting text are never logged or stored. Do not add logging here.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { readRequestBody, requestBodyTooLargeMessage } from '@modelcontextprotocol/sdk/server/requestBody.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { NAME } from '../core/brand.js';
 import { createChecker } from '../core/check.js';
@@ -18,18 +19,34 @@ const reply = (status, text, headers) => new Response(`${text}\n`, {
   headers: { 'content-type': 'text/plain; charset=utf-8', ...headers },
 });
 
+const rpcError = (status, code, message) => Response.json(
+  { jsonrpc: '2.0', error: { code, message }, id: null },
+  { status },
+);
+
 // Stateless: a new server and transport for every request, so nothing is shared between callers.
 async function handleMcp(request) {
+  // The body is read and parsed here, to refuse batches. The transport then checks neither.
+  const body = await readRequestBody(request, MAX_BODY_BYTES); // stops reading at the limit
+  if (body.tooLarge) return rpcError(413, -32000, requestBodyTooLargeMessage(MAX_BODY_BYTES));
+  let parsedBody;
+  try {
+    parsedBody = JSON.parse(body.text);
+  } catch {
+    return rpcError(400, -32700, 'Parse error: Invalid JSON');
+  }
+  // A batch multiplies the work of one request, and one that cancels its own call is never answered.
+  if (Array.isArray(parsedBody)) return rpcError(400, -32600, 'Invalid Request: batches are not supported');
+
   const server = new McpServer({ name: pkg.name, version: pkg.version });
   registerTools(server, checker);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
-    maxRequestBodySize: MAX_BODY_BYTES, // larger bodies get 413 before any parsing
   });
   try {
     await server.connect(transport);
-    return await transport.handleRequest(request);
+    return await transport.handleRequest(request, { parsedBody });
   } finally {
     await server.close();
   }
@@ -37,6 +54,8 @@ async function handleMcp(request) {
 
 export default {
   async fetch(request) {
+    // Only browsers send Origin, and web pages are not supported clients.
+    if (request.headers.has('origin')) return reply(403, 'Browser requests are not supported.');
     const { pathname } = new URL(request.url);
     if (pathname !== '/' && pathname !== '/mcp') return reply(404, 'Not found.');
     // No sessions and no server-sent messages, so MCP needs nothing but POST.

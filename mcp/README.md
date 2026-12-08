@@ -48,11 +48,39 @@ The reply has a readable text block and the same result as structured data (`ver
 demand such as a fee settled the verdict, whatever the model estimated. When `confidence` is 0 the
 model did not score the text, so ignore `fraudProbability`.
 
+## Online server (not deployed yet)
+
+`worker/` holds the same tool as a Cloudflare Worker, for clients that connect to a URL instead of
+running a program. With this one the posting text leaves your computer and is processed on
+Cloudflare; the Worker does not log or store it.
+Privacy page: https://scamshield-privacy.pages.dev
+
+| Request | Answer |
+|---|---|
+| `POST /mcp` | MCP over streamable HTTP: stateless, one JSON-RPC message per request, JSON reply |
+| `GET /` | one line about the server, with the privacy link |
+| body over 200 KB | 413 |
+| a JSON-RPC batch (array) | 400 |
+| any request with an `Origin` header | 403: web pages are not supported clients |
+| other methods or paths | 405 or 404 |
+
+There is no sign-in and no rate limit. On the Workers free plan (10 ms of CPU per request) the first
+request after a quiet spell and very long postings may fail with error 1102.
+
+To try it on your own computer (nothing is uploaded), run this in the `mcp` folder, then connect to
+`http://localhost:8788/mcp`:
+
+```bash
+npx wrangler dev --local --port 8788 --config worker/wrangler.toml
+```
+
+Start wrangler in `mcp` or `mcp/worker`: it first copies the shared core, and fails elsewhere.
+
 ## Development
 
 From the repository root:
 
 ```bash
 node scripts/sync_core.mjs        # after any change in core/
-node --test mcp/test/*.test.js
+node --test mcp/test/*.test.js    # needs `npm install` in mcp/; uses port 8788
 ```
