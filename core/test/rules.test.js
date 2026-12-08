@@ -237,3 +237,42 @@ test('genuine costs are not flagged, an online payment demand is', () => {
   ]) assert.deepEqual(forcing(text), [], text);
   assert.deepEqual(forcing('Pay your registration fee online.'), ['fee']);
 });
+
+test('round 2: descriptive wording after a fraud notice does not force', () => {
+  const notices = [
+    'Beware of fraudulent offers. Typically, you will be asked to pay a training fee.',
+    'Beware of fraudulent job offers. These often request payment. You may be asked to send your bank details.',
+    'Beware of recruitment scams. We have seen fake offers. Candidates are then asked to pay a processing fee.',
+    'Recruitment Fraud Warning\n\nIndividuals posing as our recruiters may ask you to pay a processing fee.',
+    'Fraud alert\n• Fake recruiters are using our name.\n• You may be asked to pay a registration fee.',
+    'We will never ask you to\n- pay a registration fee',
+    'We will never:\n- ask you to pay a registration fee',
+    'Scam notice\n\nOur team is growing.\n\nYou might be told to send your bank details.',
+  ];
+  assert.deepEqual(notices.filter((t) => forcing(t).length), []);
+});
+
+test('round 2: a plain demand after a notice still forces', () => {
+  for (const text of [
+    'Beware of fraudulent offers. Pay a $50 registration fee.',
+    'Fraud alert\n\nSend your bank details.',
+    'We will never ask you to\n- pay a registration fee\nSend your bank details.',
+    'To avoid scams, pay the registration fee only to our official account.',
+  ]) assert.ok(forcing(text).length, text);
+});
+
+test('round 2: no excuse covers OTP, PIN, CVV or password requests', () => {
+  for (const text of [
+    'Send us your OTP for payroll.',
+    'Share your card PIN and CVV for payroll.',
+    'Send us your OTP after selection.',
+    'To be added to payroll, send us your bank details and card PIN.',
+    'Once hired, share your bank password.',
+    'Script: send us your CVV.',
+    'Upon joining, send your password to us.',
+    'Send your bank details now for payroll.',
+    'We say: send your bank details now',
+    'Can you please confirm your CNIC and send your bank details',
+  ]) assert.deepEqual(forcing(text), ['bank_details'], text);
+  assert.deepEqual(forcing('Enter your password to log in to the portal.'), []);
+});

@@ -96,3 +96,10 @@ test('check() handles 20,000 characters quickly', () => {
   const ms = performance.now() - start;
   assert.ok(ms < 500, `took ${ms} ms`);
 });
+
+test('round 2: all-caps and Title-Case Spanish are Unclear', () => {
+  for (const text of [
+    'SE BUSCA VENDEDOR PARA TIENDA EN EL CENTRO',
+    'Se Busca Vendedor Para Tienda En El Centro',
+  ]) assert.equal(check(text).verdict, 'Unclear', text);
+});

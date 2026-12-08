@@ -15,23 +15,26 @@ const FOREIGN = new Set(('de la el los las en que para con una del y se busca bu
   + 'dan yang untuk dengan kami dicari kantor syarat '
   + 'hai aur ke ki ko ka').split(' '));
 
+// Particles that also start place names ("El Paso", "Des Moines").
+const PLACE = new Set('de del la las el los le les des'.split(' '));
+
 // Foreign words must be varied and frequent, so place names and tech terms do not count.
 function isEnglish(text) {
   const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
   if (latin * 3 < letters) return false; // mostly another script
   const words = [...text.matchAll(/\p{L}+/gu)];
+  const shouting = /(?:\p{Lu}{2,} +){3}/u.test(text); // a whole line in capitals
   const distinct = new Set();
   let english = 0;
   let foreign = 0;
   words.forEach((found, i) => {
     const word = found[0];
-    if (word.length > 1 && word === word.toUpperCase()) return; // acronyms: "DE", "LA", "DI"
-    const next = words[i + 1];
-    const name = next && /^\p{Lu}/u.test(word) && /^\p{Lu}/u.test(next[0])
-      && next.index === found.index + word.length + 1; // "El Paso", "Des Moines"
-    if (name) return;
     const lower = word.toLowerCase();
+    if (!shouting && word.length > 1 && word === word.toUpperCase()) return; // "DE", "LA", "DI"
+    const next = words[i + 1];
+    if (PLACE.has(lower) && /^\p{Lu}/u.test(word) && next && /^\p{Lu}/u.test(next[0])
+      && next.index === found.index + word.length + 1) return;
     if (ENGLISH.has(lower)) english += 1;
     else if (FOREIGN.has(lower)) {
       foreign += 1;
