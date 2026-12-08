@@ -120,6 +120,34 @@ test('snippets from the posting stay short quoted fragments on one line', async 
   assert.match(text, /not enough readable English text for the model/);
 });
 
+test('red-flag matches in structuredContent are one line of at most 100 characters', async () => {
+  let handler;
+  const flag = (match) => ({ id: 'fee', label: 'Asks you to pay money', match, forcesScam: true });
+  const redFlags = [
+    flag(`pay\n now ${'x'.repeat(5000)}`),
+    flag('send your cnic'),
+    flag(`${'x'.repeat(96)}${String.fromCodePoint(0x1F600)}${'y'.repeat(50)}`), // cut inside a pair
+  ];
+  registerTools({ registerTool: (name, config, run) => { handler = run; } }, {
+    check: () => ({
+      verdict: 'Likely scam', decidedBy: 'red_flags', fraudProbability: 0, confidence: 0,
+      raised: [], lowered: [], redFlags,
+    }),
+  });
+  const result = await handler({ text: 'x' });
+  const [long, short, emoji] = result.structuredContent.redFlags;
+  assert.deepEqual(long, { ...redFlags[0], match: `pay now ${'x'.repeat(89)}...` });
+  assert.equal(long.match.length, 100);
+  assert.deepEqual(short, redFlags[1]);
+  assert.ok(emoji.match.length <= 100 && emoji.match.isWellFormed(), emoji.match);
+  assert.ok(result.content[0].text.includes(`- Asks you to pay money: "${long.match}"`));
+});
+
+test('publishing the package copies the core first', () => {
+  const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(scripts.prepublishOnly, 'node ../scripts/sync_core.mjs');
+});
+
 test('tool.js uses no Node-only APIs, so a Worker can reuse it', () => {
   const source = readFileSync(new URL('../src/tool.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /from 'node:|\brequire\(|\bprocess\.|\bBuffer\b|import\.meta|__dirname/);
