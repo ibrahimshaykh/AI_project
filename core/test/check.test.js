@@ -103,3 +103,11 @@ test('round 2: all-caps and Title-Case Spanish are Unclear', () => {
     'Se Busca Vendedor Para Tienda En El Centro',
   ]) assert.equal(check(text).verdict, 'Unclear', text);
 });
+
+test('check() stays linear on one long run of capitals', () => {
+  const text = 'A'.repeat(20000);
+  const start = performance.now();
+  check(text);
+  const ms = performance.now() - start;
+  assert.ok(ms < 500, `took ${ms} ms`);
+});

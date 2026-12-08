@@ -24,7 +24,7 @@ function isEnglish(text) {
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
   if (latin * 3 < letters) return false; // mostly another script
   const words = [...text.matchAll(/\p{L}+/gu)];
-  const shouting = /(?:\p{Lu}{2,} +){3}/u.test(text); // a whole line in capitals
+  const shouting = /(?<!\p{Lu})(?:\p{Lu}{2,} +){3}/u.test(text); // a whole line in capitals
   const distinct = new Set();
   let english = 0;
   let foreign = 0;

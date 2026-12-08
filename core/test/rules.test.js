@@ -299,3 +299,11 @@ test('round 3: "will never:" lists and password duties do not force', () => {
     'give the password to users.',
   ]) assert.deepEqual(forcing(text), [], text);
 });
+
+test('a password reset link or request is not a demand for the password', () => {
+  for (const text of [
+    'Send us the password reset link if you are locked out.',
+    'Users will email us the password reset requests.',
+  ]) assert.deepEqual(forcing(text), [], text);
+  assert.deepEqual(forcing('Send us the password.'), ['bank_details']);
+});
