@@ -6,7 +6,11 @@ let loading;
 function load() {
   loading ??= fetch(chrome.runtime.getURL('core/model.json'))
     .then((response) => response.json())
-    .then(createChecker);
+    .then(createChecker)
+    .catch((error) => {
+      loading = undefined; // try again next time
+      throw error;
+    });
   return loading;
 }
 

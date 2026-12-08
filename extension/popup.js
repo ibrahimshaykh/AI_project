@@ -35,5 +35,6 @@ chrome.action.setBadgeText({ text: '' });
 const { lastResult } = await chrome.storage.local.get('lastResult');
 if (lastResult && !input.value) {
   input.value = lastResult.text;
-  renderResult(output, lastResult.result);
+  if (lastResult.failed) say('The check failed. Press Check to try again.');
+  else renderResult(output, lastResult.result);
 }

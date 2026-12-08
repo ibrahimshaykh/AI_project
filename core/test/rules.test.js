@@ -307,3 +307,7 @@ test('a password reset link or request is not a demand for the password', () => 
   ]) assert.deepEqual(forcing(text), [], text);
   assert.deepEqual(forcing('Send us the password.'), ['bank_details']);
 });
+
+test('asking for the password to your own account still forces', () => {
+  assert.deepEqual(forcing('Send me the password to your email account'), ['bank_details']);
+});

@@ -159,9 +159,32 @@ test('right-click check stores the result and the popup shows it', async ({ open
   expect(stored.text).toBe('pay a registration fee');
   expect(stored.result.verdict).toBe('Likely scam');
   expect(await worker.evaluate(() => chrome.action.getBadgeText({}))).toBe('!');
+  expect(await worker.evaluate(() => chrome.action.getBadgeBackgroundColor({}))).toEqual([42, 70, 255, 255]);
 
   const page = await openPopup();
   await expect(box(page)).toHaveValue('pay a registration fee');
   await expect(verdict(page)).toHaveText('Likely scam');
   await expect.poll(() => worker.evaluate(() => chrome.action.getBadgeText({}))).toBe('');
+});
+
+test('a failed right-click check is reported, and the next one works', async ({ openPopup, worker }) => {
+  // an older result must not be left looking like the answer to the new selection
+  await worker.evaluate(async () => {
+    await chrome.storage.local.set({ lastResult: { text: 'old', result: {} } });
+    chrome.action.openPopup = () => Promise.reject(new Error('not allowed'));
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = () => { globalThis.fetch = realFetch; return Promise.reject(new Error('broken')); };
+    await globalThis.handleMenuClick({ menuItemId: 'scamshield-check', selectionText: 'pay a registration fee' });
+  });
+  expect(await lastResult(worker)).toEqual({ text: 'pay a registration fee', failed: true });
+
+  const page = await openPopup();
+  await expect(box(page)).toHaveValue('pay a registration fee');
+  await expect(page.locator('#result')).toContainText('The check failed');
+  await expect(verdict(page)).toHaveCount(0);
+
+  // the failed model load is not cached
+  await worker.evaluate(() => globalThis.handleMenuClick(
+    { menuItemId: 'scamshield-check', selectionText: 'pay a registration fee' }));
+  expect((await lastResult(worker)).result.verdict).toBe('Likely scam');
 });

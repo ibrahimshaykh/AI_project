@@ -47,7 +47,7 @@ const SECRETS = any(
   // typing a one-time code or password into a portal is normal; handing it to a person is not
   `\\b${HAND_OVER}(?: us| me)?(?: with)? (?:(?:the|your) otp|your password)\\b(?! (?:to your|reset))`,
   // "the password" is ordinary IT work unless it is to come to the writer
-  `\\b${HAND_OVER} (?:(?:us|me) the password\\b|the password to (?:us|me)\\b)(?! (?:to your|reset))`,
+  `\\b${HAND_OVER} (?:(?:us|me) the password\\b|the password to (?:us|me)\\b)(?! reset)`,
 );
 const ID_DETAILS = any(`${TO_YOU}${words(4)}${IDENTITY}`);
 

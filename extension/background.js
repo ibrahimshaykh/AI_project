@@ -12,12 +12,19 @@ chrome.runtime.onInstalled.addListener(() => {
 
 async function handleMenuClick(info) {
   if (info.menuItemId !== MENU_ID || !info.selectionText) return;
-  await checkAndSave(info.selectionText);
+  try {
+    await checkAndSave(info.selectionText);
+  } catch (error) {
+    console.error(error);
+    // Say so in the popup, rather than leaving an older result there.
+    await chrome.storage.local.set({ lastResult: { text: info.selectionText, failed: true } })
+      .catch(() => chrome.storage.local.remove('lastResult'));
+  }
   try {
     await chrome.action.openPopup();
   } catch {
     // Not allowed here (or an older Chrome): mark the toolbar icon instead.
-    await chrome.action.setBadgeBackgroundColor({ color: '#ff4a2b' });
+    await chrome.action.setBadgeBackgroundColor({ color: '#2a46ff' });
     await chrome.action.setBadgeText({ text: '!' });
   }
 }
