@@ -1,0 +1,24 @@
+{
+  "name": "scamshield-mcp",
+  "version": "0.1.0",
+  "description": "ScamShield MCP server: check a job posting for signs of a scam, on your own computer.",
+  "type": "module",
+  "bin": {
+    "scamshield-mcp": "bin/stdio.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "core"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

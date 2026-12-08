@@ -15,6 +15,7 @@ session-summary.md
 *.log
 deliverables/*.zip
 !README.md
+!mcp/README.md
 
 # teammate editor/tooling
 .claude/
