@@ -34,8 +34,23 @@ In Claude Code:
 claude mcp add scamshield -- npx -y scamshield-mcp
 ```
 
+On Windows (not WSL), `npx` needs a wrapper:
+
+```bat
+claude mcp add scamshield -- cmd /c npx -y scamshield-mcp
+```
+
+Run it outside this repository's `mcp` folder, where `npx` would use the local package instead of the
+published one. To check that it works, ask Claude to check a posting with ScamShield.
+
 To run it from a copy of this repository instead, run `npm install` in the `mcp` folder, then use
-`"command": "node"` with `"args": ["/full/path/to/mcp/bin/stdio.js"]`.
+`"command": "node"` with `"args": ["/full/path/to/mcp/bin/stdio.js"]`. In Claude Code, use a name of
+its own so it does not clash with the published one (`claude mcp remove scamshield-local` takes it away
+again):
+
+```bash
+claude mcp add scamshield-local -- node /full/path/to/mcp/bin/stdio.js
+```
 
 ## Tool
 

@@ -57,7 +57,8 @@ Open https://www.linkedin.com/jobs and reload the page once. For each of 3 diffe
 ## 5. Add your contact address
 
 1. Choose an email address you are happy to show to the public (a new one just for this is a good idea).
-2. Open `release\privacy\index.html` and replace `CONTACT_EMAIL_HERE` with it. It appears twice on one line.
+2. Open `release\privacy\index.html` and use **Replace All** (in VS Code or Notepad press `Ctrl+H`) to
+   change `CONTACT_EMAIL_HERE` to it. It appears three times.
 
 ## 6. Choose a licence for the MCP server
 
@@ -85,7 +86,7 @@ npx wrangler pages deploy ..\release\privacy --project-name scamshield-privacy -
 3. Open https://scamshield-privacy.pages.dev and check the page shows your email address.
 4. If Cloudflare gave you a **different** address (the name was taken), replace the old one in
    `mcp\worker\index.js` (`PRIVACY_URL`), `mcp\test\worker.test.js`, `mcp\README.md` and
-   `release\store-listing.md`, then do step 1 again.
+   `release\store-listing.md`, then do section 1 (run the tests) again.
 
 ## 8. Put the online server up
 
@@ -96,6 +97,8 @@ cd C:\Users\Ibrahim\Desktop\AI_projet\mcp\worker
 npx wrangler deploy
 ```
 
+   The first time, wrangler may ask you to register a `workers.dev` subdomain: answer yes and pick a short
+   name. It becomes part of the public address, so do not use anything private.
 2. Write down the address it prints (it ends in `.workers.dev`). Open it in your browser: you should see
    one line about ScamShield.
 3. **Check the speed limit.** The free plan allows 10 ms of computer time per request, which may not be
@@ -114,8 +117,17 @@ claude mcp add --transport http scamshield-online https://YOUR-ADDRESS.workers.d
 
 ## 9. Check real MCP clients
 
-1. Try the local server first: in `mcp\README.md`, use the "from a copy of this repository" setup in
-   Claude Desktop or Claude Code and ask it to check a posting.
+1. Try the local server first, from your copy of the project. In Claude Code, run:
+
+```bat
+cd C:\Users\Ibrahim\Desktop\AI_projet
+claude mcp add scamshield-local -- node C:\Users\Ibrahim\Desktop\AI_projet\mcp\bin\stdio.js
+claude
+```
+
+   Then ask: `Use scamshield-local to check this job posting: Registration fee: Rs. 2000`. It works if
+   Claude uses the tool and reports **Likely scam**. Type `/exit` to leave. (For Claude Desktop, see
+   "from a copy of this repository" in `mcp\README.md`.)
 2. Try the online address in each client you want to support.
 3. The online server refuses any request that has an `Origin` header (answer 403). Web-page based clients
    will not work with it. If a client you care about gets 403, note its name and ask for help.
@@ -136,7 +148,26 @@ npm pack --dry-run
 
 5. Read the list of files it prints: nothing private should be there.
 6. Run `npm publish`. This makes it public, and it is hard to take back.
-7. Test it: `claude mcp add scamshield -- npx -y scamshield-mcp`
+7. Test the published package. First remove the test connections from sections 8 and 9, so that you cannot
+   test one of those by mistake:
+
+```bat
+cd C:\Users\Ibrahim\Desktop\AI_projet
+claude mcp remove scamshield-local
+claude mcp remove scamshield-online
+```
+
+8. Then leave the project folder (inside `mcp`, `npx` would run your own copy instead of the published
+   one) and run:
+
+```bat
+cd %USERPROFILE%
+claude mcp add scamshield -- cmd /c npx -y scamshield-mcp
+claude
+```
+
+9. Ask: `Use scamshield to check this job posting: Registration fee: Rs. 2000`. It works if Claude uses
+   the tool and reports **Likely scam**. The command being accepted is not enough.
 
 ## 11. Send the extension to the Chrome Web Store
 
@@ -153,5 +184,7 @@ npm pack --dry-run
 ## 12. Last look
 
 1. Run `node scripts\test_all.mjs` again.
-2. Open one real LinkedIn job with the store version and check the badge by eye.
+2. In `chrome://extensions`, switch **off** the copy you loaded unpacked in section 2, so you are not
+   looking at it by mistake. Then install the store version, open one real LinkedIn job, reload the page and
+   check the badge by eye.
 3. Save your changes in git (you can ask Claude to commit them).
