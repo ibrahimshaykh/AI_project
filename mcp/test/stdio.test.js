@@ -33,6 +33,7 @@ test('lists check_job_posting with a text input', async () => {
   assert.deepEqual(tools.map((tool) => tool.name), ['check_job_posting']);
   assert.equal(tools[0].inputSchema.properties.text.type, 'string');
   assert.deepEqual(tools[0].inputSchema.required, ['text']);
+  assert.match(tools[0].description, /full posting text with its line breaks kept/);
 });
 
 test('a scam posting is Likely scam, with red flags, estimate and reminder', async () => {

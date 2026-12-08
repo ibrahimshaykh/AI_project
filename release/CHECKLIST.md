@@ -105,8 +105,10 @@ npx wrangler deploy
    enough. Connect a client (replace the address with yours):
 
 ```bat
-claude mcp add --transport http scamshield-online https://YOUR-ADDRESS.workers.dev/mcp
+claude mcp add -s user --transport http scamshield-online https://YOUR-ADDRESS.workers.dev/mcp
 ```
+
+   `-s user` makes the connection work from any folder, so you can also remove it from any folder later.
 
 4. Ask it to check a short posting, then a very long one, then wait an hour and try again.
 5. In the Cloudflare dashboard open **Workers & Pages**, then `scamshield-mcp`, then **Metrics**. Look at
@@ -121,7 +123,7 @@ claude mcp add --transport http scamshield-online https://YOUR-ADDRESS.workers.d
 
 ```bat
 cd C:\Users\Ibrahim\Desktop\AI_projet
-claude mcp add scamshield-local -- node C:\Users\Ibrahim\Desktop\AI_projet\mcp\bin\stdio.js
+claude mcp add -s user scamshield-local -- node C:\Users\Ibrahim\Desktop\AI_projet\mcp\bin\stdio.js
 claude
 ```
 
@@ -153,8 +155,8 @@ npm pack --dry-run
 
 ```bat
 cd C:\Users\Ibrahim\Desktop\AI_projet
-claude mcp remove scamshield-local
-claude mcp remove scamshield-online
+claude mcp remove -s user scamshield-local
+claude mcp remove -s user scamshield-online
 ```
 
 8. Then leave the project folder (inside `mcp`, `npx` would run your own copy instead of the published

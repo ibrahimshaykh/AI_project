@@ -58,6 +58,10 @@ claude mcp add scamshield-local -- node /full/path/to/mcp/bin/stdio.js
 |---|---|---|
 | `text` | string, the job posting | 50,000 characters |
 
+Longer text is rejected with an error, not cut short. This limit belongs to the MCP server only: the
+ScamShield Chrome extension has no limit. Send the full posting with its line breaks kept, because
+some red flags depend on lines.
+
 The reply has a readable text block and the same result as structured data (`verdict`, `decidedBy`,
 `fraudProbability`, `confidence`, `raised`, `lowered`, `redFlags`). `decidedBy` is `red_flags` when a
 demand such as a fee settled the verdict, whatever the model estimated. When `confidence` is 0 the
