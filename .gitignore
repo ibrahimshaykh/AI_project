@@ -20,3 +20,6 @@ deliverables/*.zip
 # teammate editor/tooling
 .claude/
 .mcp.json
+
+# wrangler local state
+.wrangler/
