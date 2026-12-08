@@ -8,6 +8,15 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_scripts": [
+    { "matches": ["https://www.linkedin.com/jobs/*"], "js": ["content/linkedin.js"] }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["core/*", "ui/*", "content/selectors.js", "content/badge.css"],
+      "matches": ["https://www.linkedin.com/*"]
+    }
+  ],
   "action": {
     "default_title": "ScamShield",
     "default_popup": "popup.html",

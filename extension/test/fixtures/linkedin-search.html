@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Job search (fixture)</title>
+</head>
+<body>
+  <!-- A list of jobs beside one open job. The test swaps the open job without loading a page. -->
+  <h2>Jobs</h2>
+  <ul><li>Data Entry Clerk</li><li>Senior Software Engineer</li></ul>
+  <section id="detail"></section>
+
+  <template id="scam">
+    <h1 class="job-details-jobs-unified-top-card__job-title">Data Entry Clerk - Work From Home</h1>
+    <div class="job-details-jobs-unified-top-card__company-name">Quick Cash Agency</div>
+    <div class="jobs-description__content">
+      <p>Earn $5000 weekly from home. No experience needed. Easy money.</p>
+      <p>Pay a registration fee to start immediately.</p>
+    </div>
+  </template>
+
+  <template id="real">
+    <h1 class="job-details-jobs-unified-top-card__job-title">Senior Software Engineer</h1>
+    <div class="job-details-jobs-unified-top-card__company-name">Example Analytics</div>
+    <div class="jobs-description__content">
+      <p>We are a software company building analytics tools for hospitals.</p>
+      <p>Design and maintain Python services, review code and mentor junior engineers as part of an agile team.</p>
+      <p>5 years of Python, SQL, Git. Degree in computer science or equivalent. Health insurance, paid time off, retirement plan</p>
+    </div>
+  </template>
+
+  <script>
+    window.openJob = (id) => {
+      document.getElementById('detail').replaceChildren(document.getElementById(id).content.cloneNode(true));
+    };
+    window.openJob('scam');
+  </script>
+</body>
+</html>

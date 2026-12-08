@@ -1,0 +1,19 @@
+/* Used inside the badge's shadow root only. */
+/* !important here beats the page's rules for the element, and "all: initial" stops inheritance. */
+:host { all: initial !important; display: block !important; }
+
+button { font-family: 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
+button:focus-visible { outline: 3px solid #2a46ff; outline-offset: 2px; }
+
+.ss-badge { margin: 6px 0; padding: 5px 12px; font-size: 14px; font-weight: 800; line-height: 1.4;
+  color: #050816; background: #e3e7fb; border: 2px solid #050816; border-radius: 99px; }
+.ss-badge.ss-scam { background: #ff4a2b; }
+.ss-badge.ss-real { background: #d8ff3e; }
+
+.ss-panel { box-sizing: border-box; position: fixed; inset: 64px 16px auto auto; margin: 0;
+  width: 380px; max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); overflow: auto;
+  padding: 10px; background: #f4f6ff; color: #050816; border: 2px solid #050816;
+  border-top: 6px solid #2a46ff; border-radius: 12px; box-shadow: 0 12px 32px rgb(5 8 22 / 35%); }
+.ss-close { display: block; margin: 0 0 8px auto; padding: 4px 12px; font-size: 13px; font-weight: 700;
+  color: #fff; background: #2a46ff; border: 0; border-radius: 6px; }
+.ss-close:hover { background: #050816; color: #d8ff3e; }
