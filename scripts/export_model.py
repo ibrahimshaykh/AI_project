@@ -32,13 +32,17 @@ EDGE_TEXTS = [
 MESSY_TEXTS = [
     "URGENT!!! Work From Home -- Earn $5,000/Week... NO Experience Needed?! Apply NOW.",
     "Apply at HTTP://Scam.example/apply?id=1&x=2 today, or see www.pay-fee.example/now. Easy money!",
-    "Data Entry Clerk　work from home earn money daily",
+    "Data\u00a0Entry\u2003Clerk\u3000work\u2028from\u2029home\u202fearn\u2009money\u1680daily",
     # whitespace to Python but not to JavaScript's \s: ends the URL
     "Apply http://x.example\x85earn money www.y.example\x1cwork from home\x1fno experience",
     # whitespace to JavaScript's \s but not to Python: stays part of the URL
-    "Apply http://x.example﻿earn money www.y.example﻿work from home daily cash",
-    "Software​Engineer᠎Python SQL http://a.example​team benefits",
-    "İNCOME WorK from HOME ＡＢ STRAẞE ΟΔΟΣ CafÉ team’s “benefits” — apply",
+    "Apply http://x.example\ufeffearn money www.y.example\ufeffwork from home daily cash",
+    "Software\u200bEngineer\u180ePython SQL http://a.example\u200bteam benefits",
+    "\u0130NCOME Wor\u212a from HOME \uff21\uff22 STRA\u1e9eE \u039f\u0394\u039f\u03a3 Caf\u00c9 team\u2019s \u201cbenefits\u201d \u2014 apply",
+    # "www" without a dot is an ordinary word, not a URL
+    "Apply at www earn money wire transfer fee",
+    "wwwork from home earn money",
+    "Awww what a great opportunity",
 ]
 
 

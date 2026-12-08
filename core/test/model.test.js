@@ -26,9 +26,11 @@ test('matches Python on every parity case', () => {
 test('cleanText matches Python rules', () => {
   assert.equal(cleanText('Visit http://x.com NOW!!'), 'visit now');
   assert.equal(cleanText(''), '');
+  // Only "www." starts a URL, not "www" followed by anything.
+  assert.equal(cleanText('Awww what a job'), 'awww what a job');
   // Python's whitespace ends a URL; JavaScript's \s disagrees on these two characters.
   assert.equal(cleanText('http://x\u0085earn'), 'earn');
-  assert.equal(cleanText('http://x﻿earn'), '');
+  assert.equal(cleanText('http://x\ufeffearn'), '');
 });
 
 test('text with no known words is Unclear', () => {

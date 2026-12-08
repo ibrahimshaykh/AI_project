@@ -43,5 +43,6 @@ def test_committed_files_are_up_to_date(exported):
     saved_model = json.loads((CORE_DIR / "model.json").read_text(encoding="utf-8"))
     saved_cases = json.loads((CORE_DIR / "parity_cases.json").read_text(encoding="utf-8"))
     saved_model.pop("version")
-    assert saved_model == {k: v for k, v in model.items() if k != "version"},         "core/model.json is stale: run python -m scripts.export_model"
+    expected = {k: v for k, v in model.items() if k != "version"}
+    assert saved_model == expected, "core/model.json is stale: run python -m scripts.export_model"
     assert saved_cases == cases, "core/parity_cases.json is stale: run python -m scripts.export_model"

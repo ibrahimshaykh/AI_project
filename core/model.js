@@ -4,7 +4,7 @@
 // A URL runs until whitespace as Python defines it. JavaScript's \S differs: Python also counts
 // U+001C-U+001F and U+0085 as whitespace, and does not count U+FEFF.
 const NOT_SPACE = '[^\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]';
-const URL_PATTERN = new RegExp(`http${NOT_SPACE}+|www\.${NOT_SPACE}+`, 'g');
+const URL_PATTERN = new RegExp(`http${NOT_SPACE}+|www\\.${NOT_SPACE}+`, 'g');
 const TOP_WORDS = 6;
 
 export function cleanText(text) {
