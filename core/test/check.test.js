@@ -66,3 +66,33 @@ test('English keyword lists and place names are not mistaken for another languag
     assert.notEqual(check(text).verdict, 'Unclear', text);
   }
 });
+
+test('review I1: English ads with foreign-looking words are not gated', () => {
+  for (const text of [
+    'Registered Nurse, per diem. Per diem shifts, per diem rates.',
+    'Developer. Stack: Ruby, Rails, Postgres. Per diem. Per hour rate. Per project.',
+    'Sales Associate - El Paso, TX. Los Angeles, Las Vegas, El Segundo locations.',
+    'Warehouse Operative / Des Moines, IA / Des Plaines, IL / Le Mars, IA',
+    'BI Developer: SSIS, SSRS, DAX. LA, CA. DE. EL.',
+    'Java • Spring • SQL • DI • DI containers • DI frameworks',
+    'Offices: Rio de Janeiro, Ciudad de Mexico, Santiago de Chile. Hiring Account Manager.',
+    'Chef de Partie - La Petite Maison. Chef de cuisine, sous chef de partie, maitre d.',
+  ]) assert.notEqual(check(text).verdict, 'Unclear', text);
+});
+
+test('review I1: short Spanish, Dutch and Indonesian ads are Unclear', () => {
+  for (const text of [
+    'Se busca vendedor. Buen sueldo.',
+    'Wij zoeken een ervaren developer voor ons team in Amsterdam. Je werkt met Java en bent klaar voor een nieuwe uitdaging.',
+    'Dicari staff admin untuk kantor kami di Jakarta. Syarat: teliti, jujur dan dapat bekerja dengan tim.',
+  ]) assert.equal(check(text).verdict, 'Unclear', text);
+});
+
+test('check() handles 20,000 characters quickly', () => {
+  const text = 'We never ask. Send your details and pay a visit: our team is great.\n- training\n'.repeat(260);
+  assert.ok(text.length >= 20000);
+  const start = performance.now();
+  check(text);
+  const ms = performance.now() - start;
+  assert.ok(ms < 500, `took ${ms} ms`);
+});

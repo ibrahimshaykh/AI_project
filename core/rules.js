@@ -1,29 +1,47 @@
 // Red-flag rules for job postings. Plain ES module with no platform APIs.
-// A false "Likely scam" harms a genuine employer, so every match is checked against its
-// surroundings (warnings, negations, job duties, employer-paid costs) before it counts.
+// A false "Likely scam" harms a genuine employer, so precision beats recall: a forcing flag
+// needs a clear demand aimed at the applicant, and anti-fraud notices are never searched.
 // All gaps in the patterns are bounded, so long input cannot cause runaway backtracking.
 
 const re = (source) => new RegExp(source, 'i');
 const any = (...sources) => new RegExp(sources.join('|'), 'gi');
 const words = (max) => `(?:[\\w'$£€.,/-]+ ){0,${max}}?`;
 
-// --- fee ---
-const FEE_NOUN = '(?:fees?|deposits?)\\b(?! (?:slips?|accounts?|schedules?|invoices?|notices?|structures?))';
-const FEE = any(
-  '\\b(?:registration|training|joining|enrol?ment|placement|onboarding) fees?\\b',
-  '\\b(?:application|processing|verification|activation) fees?\\b(?= (?:of\\b|is required|is payable|today|now))',
-  `\\b(?:pay|send|transfer|submit|remit|deposit)(?: us| me)? (?:a|an|the|your|this|small|one[- ]time|refundable|non-refundable|[$£€] ?\\d{1,6}|rs\\.? ?\\d{1,7}|pkr|usd)(?![\\w]) ?${words(4)}${FEE_NOUN}`,
-  '\\bfee of [$£€] ?\\d{1,6} (?:is )?(?:required|payable)\\b',
-  '\\brefundable (?:security )?(?:deposit|fee)\\b',
-  '\\b(?:buy|purchase|pay for|order) (?:(?:a|the|your|our) )?(?:[\\w-]+ )?(?:starter|training|welcome|business) (?:kit|pack)\\b',
+// --- fee: only these shapes count as a demand; a fee merely mentioned does not ---
+const TYPE = '(?:registration|training|joining|enrol?ment|onboarding|application|processing|verification|activation)';
+const AMOUNT = '(?:(?:[$£€]|rs\\.?|pkr|usd) ?)?[1-9][\\d,]{0,8}(?:\\.\\d\\d)?(?: ?(?:pkr|usd|rs|dollars)\\b)?';
+const MONEY = '(?:fees?|deposits?|charges)\\b';
+const DETERMINER = '(?:a|an|the|your|this|small|one[- ]time|refundable|non-refundable|(?:[$£€]|rs\\.?|pkr|usd) ?\\d{1,7})(?![\\w])';
+// The money word must end the phrase, so "fee report" and "deposit confirmation" do not count.
+const ENDS = '(?:$|[,:)(–-]|[$£€\\d]|(?:of|today|now|before|first|via|through|for|as|upfront|and|is|by|immediately|then|in advance|online|here|below)\\b';
+const KIT = '(?:(?:a|the|your|our) )?(?:[\\w-]+ )?(?:starter|training|welcome|business) (?:kit|pack)\\b';
+// Demands that start with a verb ...
+const FEE_VERB = any(
+  `\\bpay(?: us| me)? ${DETERMINER} ?${words(4)}${MONEY}(?= ?${ENDS}|to\\b))`,
+  `\\b(?:send|transfer|submit|remit|deposit)(?: us| me)? ${DETERMINER} ?${words(4)}${MONEY}(?= ?${ENDS}|to (?:us|me|start|begin|secure|confirm|join|proceed)\\b))`,
+  `\\bwe (?:ask|require|request|charge)(?: for)? an? (?:small |one[- ]time |refundable )?${TYPE} ${MONEY}`,
+  `\\b(?:buy|purchase|pay for|order) ${KIT}(?= (?:to (?:begin|start|join|work|get)\\b|before\\b|first\\b|upfront\\b|(?:for|at|of) [$£€\\d]))`,
+  `\\b(?:must|need to|have to|required to) (?:first )?(?:buy|purchase|pay for) ${KIT}`,
 );
+// ... and demands built around the fee itself.
+const FEE_NOUN = any(
+  `\\b(?:(?:${TYPE}|refundable(?: security)?) ${MONEY}(?: of ${AMOUNT})?|(?:fee|deposit) of ${AMOUNT}) (?:(?:is |are |will be )?(?:required|payable)\\b|to (?:start|begin|join|secure|proceed)\\b)`,
+  // a whole line such as "Registration fee: Rs. 2000"
+  `^[ •*·-]*(?:(?:a|the) )?(?:small |one[- ]time |refundable )?${TYPE} ${MONEY}(?: of)? ?[:=–-]? ?${AMOUNT}(?: (?:only|required|\\(?(?:non-)?refundable\\)?))? *$`,
+);
+// A text that is nothing but the fee ("training fee").
+const BARE_FEE = new RegExp(`^\\s*(?:(?:a|the) )?${TYPE} fee[.!]?\\s*$`, 'i');
 
 // --- bank and identity details ---
 const ASK = '(?:send|share|provide|submit|give|e-?mail|forward|message|text|whats ?app|attach|upload|enter|confirm|dm|inbox)';
 const TO_YOU = `\\b${ASK}(?: us| me)?(?: with)? (?:(?:a |the )?(?:clear )?(?:copy|copies|scan|photo|picture) of )?your `;
-const BANK = '(?:bank(?:ing)?(?: account)? (?:details|numbers?|info(?:rmation)?|login|password)|account number|(?:(?:credit|debit|atm|bank) )?card (?:numbers?|details|info(?:rmation)?|pin)|cvv|otp)\\b';
+const BANK = '(?:bank(?:ing)?(?: account)? (?:details|numbers?|info(?:rmation)?|login|password)|account number|(?:(?:credit|debit|atm|bank) )?card (?:numbers?|details|info(?:rmation)?|pin)|cvv)\\b';
 const IDENTITY = '(?:cnic|passport(?![- ]size)|national id(?:entity)?(?: card)?|social security number|ssn)\\b';
-const BANK_DETAILS = any(`${TO_YOU}${words(4)}${BANK}`);
+const BANK_DETAILS = any(
+  `${TO_YOU}${words(4)}${BANK}`,
+  // typing a one-time code into a portal is normal; handing it to a person is not
+  '\\b(?:send|share|give|forward|tell|message|text|whats ?app|dm|e-?mail)(?: us| me)?(?: with)? (?:the|your) otp\\b(?! to your)',
+);
 const ID_DETAILS = any(`${TO_YOU}${words(4)}${IDENTITY}`);
 
 // --- contact outside the job platform ---
@@ -41,38 +59,70 @@ const PAY = /[$£€] ?(\d{1,3}(?:,\d{3}){0,3}|\d{1,7})(?:\.\d\d)?\+?(?: ?(?:-|t
 const TOO_EASY = /\bno (?:prior |previous )?(?:experience|skills?)\b|\beasy (?:money|work|job|income)\b|\b(?:just|only) \d{1,2}(?: ?- ?\d{1,2})? (?:minutes|hours?)\b/i;
 const MINIMUM = { day: 150, daily: 150, week: 1000, weekly: 1000 };
 
+// --- anti-fraud notices ---
+const NOTICE = /(?<!\b(?:not|no) (?:a )?)\b(?:beware|fraud(?:ulent|sters?)?|scam(?:s|mers?)?|phishing|impersonat\w{1,4}|ignore|report (?:any|anyone|such)|be (?:wary|cautious|careful|aware|vigilant) of)\b/i;
+// a sentence that goes on talking about the people the notice warned of
+const ABOUT_THEM = /^\W*(?:they|these|such|those|some|fraudsters|scammers|recruiters)\b/i;
+
 // --- reasons to ignore a match ---
 // "before" is up to WINDOW characters of the same sentence ahead of the match.
-const WINDOW = 120;
+const WINDOW = 200;
 const NOT = "(?:never|not|nor|cannot|\\w{1,6}n't)";
 const NOT_AN_ASK = '(?! (?:[\\w-]+ ){0,2}(?:experience|degree|qualifications?|interviews?|skills?|cv|resume))';
+const ASKING = '(?:ask(?:s|ed|ing)?|request(?:s|ed)?|require[sd]?|charge[sd]?|demand(?:s|ed)?)';
 const NEGATED = [
-  /\bat no (?:point|time|stage)\b/i,
-  // "we will never, under any circumstances, ask you to ..."
-  re(`\\b${NOT}\\b.{0,50}?\\b(?:ask(?:s|ed|ing)?|request(?:s|ed)?|require[sd]?|charge[sd]?|demand(?:s|ed)?|collect|accept|expect(?:ed)?|pay|send|share|provide|contact)\\b${NOT_AN_ASK}`),
+  // "we never, under any circumstances, ask you to ..."
+  re(`\\b${NOT}\\b.{0,120}?\\b${ASKING}\\b${NOT_AN_ASK}`),
+  re(`\\b${NOT}\\b.{0,30}?\\b(?:collect|accept|expect(?:ed)?|pay|send|share|provide|contact)\\b${NOT_AN_ASK}`),
   // "never pay ...", "you do not need to ..."
   re(`\\b${NOT}(?: (?:be|ever|to|need|have|required|asked|expected)){0,3} $`),
-  // "no registration or training fee", "without paying any fee"
-  re('\\b(?:no|zero|without)\\b (?:(?!experience)[\\w-]+ ){0,2}(?:(?:[\\w-]+ )?(?:fees?|charges?|deposits?)(?: ?, ?| (?:or|and|nor) )){0,3}(?:(?!experience)[\\w-]+ ){0,2}$'),
+  /\bat no (?:point|time|stage)\b|\bno (?:need|requirement) (?:for you )?to $/i,
 ];
-const WARNING = /\b(?:beware|be (?:wary|cautious|careful|aware)|(?:scam|fraud) (?:alert|warning)|fraudsters|scammers|(?:if|anyone|someone)\b.{0,30}?\b(?:asks?|asking|asked|requests?|requesting))\b/i;
-const EMPLOYER_PAYS = /\b(?:we|we'll|company|employer)\b(?: will| also)? (?:pays?|covers?|reimburses?|funds?|sponsors?)\b[^,:]{0,40}$/i;
-const SOMEONE_ELSE = /\b(?:(?:collect|process|manag|handl|record|reconcil|track|explain|invoic|calculat|review|administer|chas)\w{0,4}|customers?|clients?|students?|tenants?|guests?|patients?|parents?|merchants?|job ?seekers?|users?|subscribers?) (?:[\w-]+ ){0,3}$/i;
-const COVERED_AFTER = /^[^,]{0,30}?\b(?:(?:not|never) (?:required|needed|charged|applicable)|waived|covered|reimburse(?:d|ment)|allowance|assistance|paid by|borne by|(?:from|for) (?:external )?(?:tenants|clients|customers)|from students)\b/i;
-// Genuine employers do ask for ID (and bank details) once someone is actually hired.
-const AFTER_HIRE = /\b(?:once (?:you are |you're )?hired|after (?:you (?:are hired|join)|an offer|signing)|(?:up)?on (?:hire|joining|your first day)|first day)\b/i;
+// "no registration or training fee is required" (only for demands built around the fee)
+const NO_FEE = re('\\b(?:no|zero|without)\\b (?:(?!experience)[\\w-]+ ){0,2}(?:(?:[\\w-]+ )?(?:fees?|charges?|deposits?)(?: ?, ?| (?:or|and|nor) )){0,3}(?:(?!experience)[\\w-]+ ){0,2}$');
+const EMPLOYER_PAYS = /\b(?:we|we'll|company|employer)\b(?: will| can| also)?(?: offers? to)? (?:pays?|covers?|reimburses?|funds?|sponsors?)\b[^,:]{0,40}$/i;
+// ordinary costs an employee carries
+const OWN_COSTS = /\b(?:professional body|regulatory body|salary sacrifice|gym)\b/i;
+// job duties, and other people doing the paying
+const DUTY = /\b(?:collect|process|manag|handl|record|reconcil|track|explain|invoic|calculat|review|administer|chas)\w{0,4} (?:(?!(?:and|then|to) )[\w-]+ ){0,3}$/i;
+const OTHERS_PAY = /\b(?:people|customers?|clients?|students?|tenants?|guests?|patients?|parents?|merchants?|job ?seekers?) (?:(?:to|will|must|can) )?$/i;
+// Genuine employers do ask for bank and ID details once someone is actually hired.
+const AFTER_HIRE = /\b(?:once (?:you are |you're )?(?:hired|selected)|after (?:you (?:are hired|join)|an offer|selection|hiring|signing)|(?:up)?on (?:hire|hiring|selection|joining)|successful (?:candidates?|applicants?)|before (?:your )?start|first day|payroll)\b/i;
 const ID_CHECK = /\b(?:right to work|background (?:check|verification|screening)|visa (?:processing|application|sponsorship))\b/i;
+// lines for the new employee to say to a customer
+const SCRIPT = /\b(?:script|say|says|saying|callers?)\b|\bcan you (?:please )?confirm\b/i;
 
 const negated = ({ before }) => NEGATED.some((pattern) => pattern.test(before));
-const warned = ({ before }) => WARNING.test(before);
-
-function feeExcused(hit) {
-  const { before, match, after } = hit;
-  return negated(hit) || warned(hit) || SOMEONE_ELSE.test(before)
-    || EMPLOYER_PAYS.test(before + match) || COVERED_AFTER.test(after);
-}
-const bankExcused = (hit) => negated(hit) || warned(hit) || AFTER_HIRE.test(hit.sentence);
+const feeExcused = (hit) => negated(hit) || DUTY.test(hit.before) || OTHERS_PAY.test(hit.before)
+  || EMPLOYER_PAYS.test(hit.before + hit.match) || OWN_COSTS.test(hit.sentence);
+const feeNounExcused = (hit) => feeExcused(hit) || NO_FEE.test(hit.before);
+const bankExcused = (hit) => negated(hit) || AFTER_HIRE.test(hit.sentence)
+  || SCRIPT.test(hit.before + hit.match);
 const idExcused = (hit) => bankExcused(hit) || ID_CHECK.test(hit.sentence);
+
+// Sentences and list items, leaving out anti-fraud notices and the lists they introduce.
+function readableSentences(source) {
+  const sentences = [];
+  let inNotice = false; // the previous sentence belonged to a notice
+  let inList = false; // under "we will never ask you to:"
+  for (const line of source.split(/\r?\n|(?=•)/)) {
+    if (!line.trim()) {
+      inNotice = false;
+      continue;
+    }
+    if (inList && /^\s*(?:•|[-*·–] |\d{1,2}[.)] )/.test(line)) continue;
+    inList = false;
+    for (const raw of line.split(/[!?;]+|(?<!\brs)\.(?=\s|$)/i)) {
+      if (!raw.trim()) continue;
+      // Same length as the raw sentence, so match positions carry over.
+      const plain = raw.replace(/’/g, "'").replace(/\s/g, ' ');
+      inNotice = NOTICE.test(plain) || (inNotice && ABOUT_THEM.test(plain));
+      if (line.trimEnd().endsWith(':') && (inNotice || negated({ before: plain }))) inList = true;
+      if (!inNotice) sentences.push({ raw, plain });
+    }
+  }
+  return sentences;
+}
 
 // First match of the pattern in any sentence that is not excused, as a snippet of the raw text.
 function find(sentences, pattern, excused) {
@@ -82,11 +132,10 @@ function find(sentences, pattern, excused) {
       const hit = {
         before: plain.slice(Math.max(0, m.index - WINDOW), m.index),
         match: m[0],
-        after: plain.slice(end, end + 60),
         sentence: plain.slice(Math.max(0, m.index - WINDOW), end + WINDOW),
         groups: m,
       };
-      if (!excused(hit)) return raw.slice(m.index, end);
+      if (!excused(hit)) return raw.slice(m.index, end).trim();
     }
   }
   return null;
@@ -94,22 +143,21 @@ function find(sentences, pattern, excused) {
 
 export function findRedFlags(text) {
   const source = String(text ?? '');
-  // Same length as the raw sentence, so match positions carry over.
-  const sentences = source
-    .split(/[!?;\n\r•]+|\.(?=\s|$)/)
-    .map((raw) => ({ raw, plain: raw.replace(/’/g, "'").replace(/\s/g, ' ') }));
+  const sentences = readableSentences(source);
   const tooEasy = TOO_EASY.test(source);
 
   const rules = [
     ['fee', 'Asks you to pay money', true,
-      () => find(sentences, FEE, feeExcused)],
+      () => (BARE_FEE.test(source) ? source.trim() : null)
+        ?? find(sentences, FEE_VERB, feeExcused)
+        ?? find(sentences, FEE_NOUN, feeNounExcused)],
     ['bank_details', 'Asks for bank or ID details', true,
       () => find(sentences, BANK_DETAILS, bankExcused) ?? find(sentences, ID_DETAILS, idExcused)],
     ['offplatform_contact', 'Moves the conversation to WhatsApp or Telegram', false,
-      () => find(sentences, OFFPLATFORM, (hit) => negated(hit) || warned(hit))],
+      () => find(sentences, OFFPLATFORM, negated)],
     ['unrealistic_pay', 'Promises very high pay for little work', false,
-      () => tooEasy ? find(sentences, PAY, ({ groups }) =>
-        Number(groups[1].replace(/,/g, '')) < MINIMUM[(groups[2] ?? groups[3]).toLowerCase()]) : null],
+      () => (tooEasy ? find(sentences, PAY, ({ groups }) =>
+        Number(groups[1].replace(/,/g, '')) < MINIMUM[(groups[2] ?? groups[3]).toLowerCase()]) : null)],
   ];
 
   return rules.flatMap(([id, label, forcesScam, run]) => {

@@ -149,3 +149,91 @@ test('50,000 characters stay fast', () => {
   const ms = performance.now() - start;
   assert.ok(ms < 3000, `took ${ms} ms`);
 });
+
+const forcing = (text) => findRedFlags(text).filter((f) => f.forcesScam).map((f) => f.id);
+
+test('review C1: anti-fraud notices are not flagged', () => {
+  const notices = [
+    'We will never ask you to:\n- pay a registration fee\n- send your bank details',
+    'We will never ask you to:\n• pay a registration fee\n• send your bank details',
+    'We will never ask you to:\n\n• pay a registration fee\n• send your bank details',
+    'Beware of scams! They ask you to send your bank details.',
+    'Beware of recruitment fraud. Fraudulent recruiters may contact you. They may ask you to pay a processing fee of $100.',
+    'Please ignore messages asking you to pay a registration fee.',
+    'Please report any recruiter requesting a refundable deposit.',
+    'Any request for a registration fee is fraudulent.',
+    'We never, ever (under any circumstances whatsoever, at any stage of hiring) ask you to pay a registration fee.',
+  ];
+  assert.deepEqual(notices.filter((t) => forcing(t).length), []);
+});
+
+test('review C1: a direct demand after a notice still flags', () => {
+  for (const text of [
+    'Beware of scams. Pay a registration fee of $20 to start.',
+    'We will never ask you to:\n- pay a registration fee\n\nTo apply, pay a registration fee of $20.',
+    'Beware of recruitment fraud.\n\nPlease send your bank details to us.',
+    'Requirements:\n- pay a registration fee\n- send your bank details',
+  ]) assert.ok(forcing(text).length, text);
+});
+
+test('review C2: a fee noun without a demand is not flagged', () => {
+  const ordinary = [
+    'Benefits include paid training fees.',
+    'Tuition and training fees paid.',
+    'Benefits: 401k, dental, training fees, gym membership.',
+    'Benefits:\n- Training fees\n- Gym membership',
+    'Training fee: none.',
+    'Training fee: $0',
+    'Registration fee: Nil',
+    'As a recruitment consultant you will negotiate placement fees with clients.',
+    '20% commission on every placement fee.',
+    'Knowledge of joining fees and direct debits.',
+    'Update the training fee spreadsheet.',
+    'Return the refundable deposit to guests at check-out.',
+    'Offer a refundable deposit option to guests...',
+    'Submit the fee report to finance.',
+    'Send the deposit confirmation to the customer.',
+    'Purchase the training kit for the classroom...',
+    'You will order the welcome pack for new starters.',
+    'Help people pay a deposit on their first home.',
+  ];
+  assert.deepEqual(ordinary.filter((t) => forcing(t).length), []);
+});
+
+test('review I2: after-hire, script and login wording is not flagged', () => {
+  const ordinary = [
+    'Successful candidates must provide your bank details for salary payment.',
+    'Upon selection, provide your bank account details for payroll.',
+    'Before your start date, provide your bank details to HR.',
+    'You will greet callers and say: please provide your account number.',
+    'Script: "Can you please confirm your account number?"',
+    'Click Apply and upload your CV. Enter your OTP to verify your portal login.',
+  ];
+  assert.deepEqual(ordinary.filter((t) => forcing(t).length), []);
+  assert.deepEqual(forcing('Share your OTP with our agent.'), ['bank_details']);
+});
+
+test('review minors: excuses do not hide real demands', () => {
+  for (const text of [
+    'Anyone can apply, we ask a registration fee.',
+    'Be careful to fill the form and pay the registration fee.',
+    'For users interested pay a registration fee.',
+    'Review the offer and pay the training fee.',
+    'Without delay pay the training fee.',
+    'No need to wait pay a training fee today.',
+    'If you are asked to confirm, send your bank details.',
+    'Pay Rs 2000 registration charges',
+    'Pay Rs. 2000 registration charges',
+    'Registration fee: Rs. 2000',
+    'You must purchase the training kit.',
+  ]) assert.ok(forcing(text).length, text);
+});
+
+test('genuine costs are not flagged, an online payment demand is', () => {
+  for (const text of [
+    'You can pay your gym membership fees through salary sacrifice.',
+    'We offer to pay your registration fees.',
+    'You must pay the annual registration fee to your professional body.',
+  ]) assert.deepEqual(forcing(text), [], text);
+  assert.deepEqual(forcing('Pay your registration fee online.'), ['fee']);
+});

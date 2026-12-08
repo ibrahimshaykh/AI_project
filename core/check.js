@@ -7,23 +7,38 @@ const VERDICTS = { Fraudulent: 'Likely scam', Real: 'Looks real', Unclear: 'Uncl
 
 // The model only learned English; it calls other languages "Real", so those get no verdict.
 const ENGLISH = new Set('the and to of in is are for you your we our with be this that will on as an or have'.split(' '));
-const FOREIGN = new Set(('de la el los las en que para con una por del y '
+const FOREIGN = new Set(('de la el los las en que para con una del y se busca buen sueldo '
   + 'le les des pour avec une nous vous est et dans '
   + 'und der das wir mit für ein eine einen ist zu '
-  + 'em um uma os não com il di che per gli '
+  + 'em um uma os não com il di che gli '
+  + 'wij zoeken een voor ons je bent nieuwe '
+  + 'dan yang untuk dengan kami dicari kantor syarat '
   + 'hai aur ke ki ko ka').split(' '));
 
+// Foreign words must be varied and frequent, so place names and tech terms do not count.
 function isEnglish(text) {
   const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
   if (latin * 3 < letters) return false; // mostly another script
+  const words = [...text.matchAll(/\p{L}+/gu)];
+  const distinct = new Set();
   let english = 0;
   let foreign = 0;
-  for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
-    if (ENGLISH.has(word)) english += 1;
-    else if (FOREIGN.has(word)) foreign += 1;
-  }
-  return foreign < 3 || foreign <= english;
+  words.forEach((found, i) => {
+    const word = found[0];
+    if (word.length > 1 && word === word.toUpperCase()) return; // acronyms: "DE", "LA", "DI"
+    const next = words[i + 1];
+    const name = next && /^\p{Lu}/u.test(word) && /^\p{Lu}/u.test(next[0])
+      && next.index === found.index + word.length + 1; // "El Paso", "Des Moines"
+    if (name) return;
+    const lower = word.toLowerCase();
+    if (ENGLISH.has(lower)) english += 1;
+    else if (FOREIGN.has(lower)) {
+      foreign += 1;
+      distinct.add(lower);
+    }
+  });
+  return !(distinct.size >= 3 && foreign > english && foreign >= words.length * 0.15);
 }
 
 export function createChecker(modelJson) {
