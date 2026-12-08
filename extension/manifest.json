@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "ScamShield",
+  "version": "1.0.0",
+  "description": "Check a job posting for signs of a scam. The text is checked on your computer and is not sent anywhere.",
+  "permissions": ["contextMenus", "storage"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "ScamShield",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}
