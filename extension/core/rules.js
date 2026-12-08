@@ -76,7 +76,7 @@ const DESCRIPTIVE = /^\W*(?:(?:typically|then|also|often|usually|sometimes),? )?
 const REPORTED = /\b(?:ask(?:s|ed|ing)?|request(?:s|ed|ing)?|tell(?:s|ing)?|told|instruct(?:s|ed|ing)?|requir(?:es?|ed|ing)|demand(?:s|ed|ing)?|want(?:s|ed|ing)?|urg(?:es?|ed|ing)|pressur(?:es?|ed|ing)) (?:[\w'-]+ ){0,3}?(?:to|that you(?: must| should)?) (?:[^,;:]{0,40}?\b(?:and|or) )?(?:then )?$/i;
 // ... or if its own clause (after the last comma, colon, "so" or "but") describes the scam.
 const CLAUSE_BREAK = /[,;:]| so | but /i;
-const DESCRIBING = /\b(?:who|that|which|where|if|when|whether|they|claim(?:s|ing)?|say(?:s|ing)?|promis(?:es?|ing)|offering|may|might|could|would)\b/i;
+const DESCRIBING = /\b(?:who|that|which|where|if|when|whether|they|claim(?:s|ing)?|say(?:s|ing)?|promis(?:es?|ing)|offering|(?<!\bwe )(?:may|might|could|would))\b/i;
 // a line that leaves "we will never ..." to be finished by the list below it
 const NEVER_LEAD = /\bnever(?: ?:|\b.{0,80}\b(?:to|ask(?: you)?|request) ?:?)$/i;
 // the same lead-in and its list run together on one line: "we will never ask you to: - ..."

@@ -349,6 +349,7 @@ test('final review: a notice word in the same sentence does not hide a demand', 
     'Ignore other recruiters and pay a registration fee of $50 to start today',
     'Beware of fake agents, kindly send your bank account details to our HR',
     'Scammers are everywhere, so pay the registration fee of $50 only to our official account',
+    'Scammers are common and we would like you to pay a registration fee of $50',
   ]);
 });
 
