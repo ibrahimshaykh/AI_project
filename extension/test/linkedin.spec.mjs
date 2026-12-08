@@ -300,6 +300,23 @@ test('the same description under another job id stays blank', async ({ open }) =
   await expect(badge(page)).toHaveText('ScamShield: Likely scam');
 });
 
+test('a new posting without an id does not inherit the previous job id', async ({ open }) => {
+  const page = await open('search', '/jobs/search/?currentJobId=1');
+  await expect(badge(page)).toHaveText('ScamShield: Likely scam');
+  // another posting is shown before the address names it
+  await page.evaluate(() => {
+    history.replaceState({}, '', '/jobs/search/');
+    window.openJob('real');
+  });
+  await expect(badge(page)).toHaveText('ScamShield: Looks real');
+  await settle(page);
+
+  await retitle(page, null, 2);
+  await page.evaluate(() => document.body.append(document.createElement('aside')));
+  await settle(page);
+  await expect(badge(page)).toHaveText('ScamShield: Looks real');
+});
+
 test('a bare h1 counts as the title only on a /jobs/view/ page', async ({ open }) => {
   const bare = () => {
     const heading = document.createElement('h1');

@@ -132,7 +132,7 @@
         badge.show(result);
         shownText = text;
       }
-      checked = { id: job || checked?.id, title: posting.title, description: posting.description };
+      checked = { id: job || (checked?.description === posting.description ? checked.id : ''), title: posting.title, description: posting.description };
       const element = tools.findElement(document, 'title');
       heading = { element, text: element.textContent };
       badge.place(element);
