@@ -5,9 +5,13 @@ Check a job posting before you trust it. ScamShield reads the text of a posting,
 AI2002 Artificial Intelligence semester project, Fall 2026. Path A (software-based).
 Group 46: Salman Asad (24i-3106), Ibrahim Ahmed (24i-3093).
 
+**Web app**
+
 ![ScamShield home page](deliverables/app_home.png)
 
-![A scam posting after scanning](deliverables/app_result.png)
+**Chrome extension** (a scam job on LinkedIn)
+
+![The ScamShield extension flagging a scam job](deliverables/extension_scam.png)
 
 ## Three ways to use it
 
@@ -82,8 +86,6 @@ Logistic Regression is used because it catches more scams: 113 of 142, with 21 r
 ## Chrome extension
 
 `extension/` is a Chrome extension that checks a posting on your own computer; the text is not sent anywhere.
-
-![Scam job on LinkedIn: red badge, FLAGGED stamp, meter and red flags](deliverables/extension_scam.png)
 
 ![Genuine job: lime badge, LOOKS OK, meter at 6%](deliverables/extension_real.png)
 
