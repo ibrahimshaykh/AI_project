@@ -13,8 +13,8 @@ button:focus-visible { outline: 3px solid #2a46ff; outline-offset: 2px; }
 
 .ss-panel { box-sizing: border-box; position: fixed; inset: 64px 16px auto auto; margin: 0;
   width: 380px; max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); overflow: auto;
-  padding: 10px; background: #f4f6ff; color: #050816; border: 2px solid #050816;
-  border-top: 6px solid #2a46ff; border-radius: 12px; box-shadow: 0 12px 32px rgb(5 8 22 / 35%); }
+  padding: 8px; background: #0b1236; color: #050816; border: 0;
+  border-radius: 18px; box-shadow: 0 12px 32px rgb(5 8 22 / 35%); }
 .ss-close { display: block; margin: 0 0 8px auto; padding: 4px 12px; font-size: 13px; font-weight: 700;
-  color: #fff; background: #2a46ff; border: 0; border-radius: 6px; }
-.ss-close:hover { background: #050816; color: #d8ff3e; }
+  color: #0b1236; background: #d8ff3e; border: 0; border-radius: 99px; }
+.ss-close:hover { background: #fff; }
