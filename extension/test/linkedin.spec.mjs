@@ -47,12 +47,12 @@ const badge = (page) => page.locator('scamshield-badge .ss-badge');
 const panel = (page) => page.getByRole('dialog', { name: 'ScamShield result' });
 const settle = (page) => page.waitForTimeout(700); // longer than the 250 ms debounce
 
-test('manifest runs only on LinkedIn job pages and asks for nothing new', () => {
+test('manifest runs only on LinkedIn and asks for nothing new', () => {
   const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url)));
   expect(manifest.permissions).toEqual(['contextMenus', 'storage']);
   expect(manifest.host_permissions).toBeUndefined();
   expect(manifest.content_scripts).toEqual([
-    { matches: ['https://www.linkedin.com/jobs/*'], js: ['content/linkedin.js'] },
+    { matches: ['https://www.linkedin.com/*'], js: ['content/linkedin.js'] },
   ]);
   expect(manifest.web_accessible_resources).toEqual([{
     resources: ['core/*', 'ui/*', 'content/selectors.js', 'content/badge.css'],

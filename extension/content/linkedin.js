@@ -115,9 +115,11 @@
     waitingSince = undefined;
     const id = ++latest;
     try {
+      // The script runs on all of linkedin.com (LinkedIn changes pages without reloading), but only
+      // jobs pages are read; the model is not even loaded elsewhere.
+      if (!location.pathname.startsWith('/jobs/')) return remove();
       const tools = await load();
       if (id !== latest) return; // a newer run does the work
-      // LinkedIn changes pages without reloading, so this script can outlive the jobs pages.
       const posting = location.pathname.startsWith('/jobs/') ? tools.readPosting(document) : null;
       if (!posting) return remove();
       const job = jobId();

@@ -77,7 +77,7 @@ Check the text of a job posting for signs of a scam and show the result to the u
 |---|---|
 | `contextMenus` | Adds "Check with ScamShield" to the right-click menu for selected text. |
 | `storage` | Keeps the last check so the extension's window can show it. |
-| Access to `https://www.linkedin.com/jobs/*` (content script) | Reads the open job's title, company and description to show a verdict badge. |
+| Access to `https://www.linkedin.com/*` (content script) | Runs on LinkedIn so the badge also appears after moving around the site without a reload. It reads only pages whose address starts with `/jobs/`: the open job's title, company and description to show a verdict badge. |
 
 **Remote code:** No. All code and the model are inside the package.
 

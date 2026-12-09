@@ -77,13 +77,24 @@ const CASES = {
       'Ask about our rent scheme: pay the rent deposit assistance back monthly.',
     ],
   },
+  id_documents: {
+    forcesScam: false,
+    yes: [
+      'share your CNIC and passport copy',
+      'Email us a copy of your passport.',
+      'Send your CV and passport copy.',
+    ],
+    no: [
+      'We will not ask you to send your CNIC.',
+      'Send your passport-size photo.',
+      'candidates must have a valid passport',
+    ],
+  },
   bank_details: {
     forcesScam: true,
     yes: [
       'send your bank account details',
-      'share your CNIC and passport copy',
       'provide your card number',
-      'Email us a copy of your passport.',
       'Send me your credit card details and CVV.',
       'WhatsApp your bank details to receive your salary.',
       "Don't wait, send your bank details now.",
@@ -298,7 +309,6 @@ test('round 3: an unrelated "we never" does not hide a demand', () => {
   assertForces([
     'We never stop growing. Candidates must pay a $50 registration fee.',
     'We never stop growing. Applicants must send us your bank details.',
-    'We never stop growing. Candidates must send your CNIC.',
     'We never stop growing, so pay a $50 registration fee.',
     'We never fail to deliver, so send us your OTP.',
     'We never close: send your bank details and card PIN.',
@@ -376,5 +386,30 @@ test('final review: notices in other wordings stay quiet, flattened too', () => 
       + '- pay a registration fee\n- send your bank details',
     'Our recruiters will never ask you to Pay a registration fee.',
     'We Will Never Ask You To Pay A Registration Fee',
+  ]);
+});
+
+test('ID documents alone only warn; with a bank demand the verdict is still forced', () => {
+  assert.deepEqual(forcing('Send your CV and passport copy.'), []);
+  assert.deepEqual(forcing('We never stop growing. Candidates must send your CNIC.'), []);
+  assert.deepEqual(forcing('Can you please confirm your CNIC and send your bank details'), ['bank_details']);
+});
+
+test('R19: genuine warnings about fee demands do not force Likely scam', () => {
+  assertQuiet([
+    'If someone asks you to pay a registration fee, please report it to us.',
+    'Fraud warning. The scammer will offer you a job, then request you pay a registration fee.',
+    "Don't fall for scams: no real recruiter needs you to pay a registration fee.",
+    'Beware of emails inviting you to pay a registration fee.',
+    'No legitimate employer will ever ask you to pay a registration fee.',
+  ]);
+});
+
+test('R19: direct demands still force, even beside a warning or an "if"', () => {
+  assertForces([
+    'Please pay a registration fee.',
+    'If you are selected, pay a registration fee of $50.',
+    'We request you pay a registration fee.',
+    'Beware of scams. We require you to pay a registration fee.',
   ]);
 });

@@ -73,7 +73,9 @@ const DESCRIPTIVE = /^\W*(?:(?:typically|then|also|often|usually|sometimes),? )?
 // A notice word does not excuse the whole sentence: "Ignore other recruiters and pay us" is a demand.
 // In such a sentence a match is excused only if the words ahead of it report what someone else asks,
 // "asking you to (register and) ..." ...
-const REPORTED = /\b(?:ask(?:s|ed|ing)?|request(?:s|ed|ing)?|tell(?:s|ing)?|told|instruct(?:s|ed|ing)?|requir(?:es?|ed|ing)|demand(?:s|ed|ing)?|want(?:s|ed|ing)?|urg(?:es?|ed|ing)|pressur(?:es?|ed|ing)) (?:[\w'-]+ ){0,3}?(?:to|that you(?: must| should)?) (?:[^,;:]{0,40}?\b(?:and|or) )?(?:then )?$/i;
+const REPORTED = /\b(?:ask(?:s|ed|ing)?|request(?:s|ed|ing)?|tell(?:s|ing)?|told|instruct(?:s|ed|ing)?|requir(?:es?|ed|ing)|need(?:s|ed)?|invit(?:es?|ed|ing)|demand(?:s|ed|ing)?|want(?:s|ed|ing)?|urg(?:es?|ed|ing)|pressur(?:es?|ed|ing)) (?:[\w'-]+ ){0,3}?(?:to|that you(?: must| should)?) (?:[^,;:]{0,40}?\b(?:and|or) )?(?:then )?$/i;
+// ... "request you pay ..." said of someone else (never "we request you pay")
+const REPORTED_BARE = /(?<!\b(?:we|i) (?:also |now |will |may |do |can )?)\b(?:asks?|asked|asking|requests?|requested|requesting|tells?|told|demands?|demanded|requires?|required|instructs?|instructed|invit(?:es?|ed|ing)) you $/i;
 // ... or if its own clause (after the last comma, colon, "so" or "but") describes the scam.
 const CLAUSE_BREAK = /[,;:]| so | but /i;
 const DESCRIBING = /\b(?:who|that|which|where|if|when|whether|they|claim(?:s|ing)?|say(?:s|ing)?|promis(?:es?|ing)|offering|(?<!\bwe )(?:may|might|could|would))\b/i;
@@ -104,6 +106,10 @@ const NEGATED = [
   // "never pay ...", "you do not need to ..."
   re(`\\b${NOT}(?: (?:be|ever|to|need|have|required|asked|expected)){0,3} $`),
   /\bat no (?:point|time|stage)\b|\bno (?:need|requirement) (?:for you )?to $/i,
+  // "no real recruiter needs you to ...", "no legitimate employer will ever ask you to ..."
+  /\bno (?:real |genuine |legitimate |honest |reputable |serious )?(?:recruiters?|employers?|compan(?:y|ies)|jobs?|hiring managers?|organi[sz]ations?|businesses)\b.{0,40}?\b(?:needs?|asks?|requires?|charges?|wants?|demands?)\b/i,
+  // "If someone asks you to pay ..., report it": a warning about a hypothetical request
+  /\b(?:if|when|whenever) (?:someone|anyone|somebody|any \w+|an? \w+|you are|you're|you get|you've been)\b[^,;:]{0,40}?\b(?:asks?|asked|asking|requests?|requested|tells?|told|demands?|requires?|required|invites?|invited)\b[^,;:]{0,30}$/i,
 ];
 // "no registration or training fee is required" (only for demands built around the fee)
 const NO_FEE = re('\\b(?:no|zero|without)\\b (?:(?!experience)[\\w-]+ ){0,2}(?:(?:[\\w-]+ )?(?:fees?|charges?|deposits?)(?: ?, ?| (?:or|and|nor) )){0,3}(?:(?!experience)[\\w-]+ ){0,2}$');
@@ -130,7 +136,7 @@ const idExcused = (hit) => bankExcused(hit) || ID_CHECK.test(hit.sentence);
 // A match inside a warning: part of a "never" list, or reported rather than asked.
 function warnedAgainst({ notice, listFrom, plain }, index, before) {
   if (listFrom >= 0 && index > listFrom) return true;
-  return notice && (REPORTED.test(before) || DESCRIBING.test(before.split(CLAUSE_BREAK).pop()));
+  return notice && (REPORTED.test(before) || REPORTED_BARE.test(before) || DESCRIBING.test(before.split(CLAUSE_BREAK).pop()));
 }
 
 // Sentences and list items, leaving out descriptions that follow an anti-fraud notice and the
@@ -194,8 +200,10 @@ export function findRedFlags(text) {
         ?? find(sentences, FEE_NOUN, feeNounExcused)],
     ['bank_details', 'Asks for bank or ID details', true,
       () => find(sentences, SECRETS, negated)
-        ?? find(sentences, BANK_DETAILS, bankExcused)
-        ?? find(sentences, ID_DETAILS, idExcused)],
+        ?? find(sentences, BANK_DETAILS, bankExcused)],
+    // Passport and CNIC copies are normal in many genuine ads (Gulf, Pakistan), so a warning only.
+    ['id_documents', 'Asks for ID documents', false,
+      () => find(sentences, ID_DETAILS, idExcused)],
     ['offplatform_contact', 'Moves the conversation to WhatsApp or Telegram', false,
       () => find(sentences, OFFPLATFORM, negated)],
     ['unrealistic_pay', 'Promises very high pay for little work', false,
