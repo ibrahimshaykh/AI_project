@@ -352,3 +352,11 @@ base('loading the model is given up after 3 failures', async ({ page }) => {
   expect(await page.evaluate(() => window.attempts)).toBe(3);
   await expect(page.locator('scamshield-badge')).toHaveCount(0);
 });
+
+test('the newer LinkedIn layout (random class names, no h1) still gets a badge after the title link', async ({ open }) => {
+  const page = await open('view-hashed', '/jobs/search-results/?currentJobId=1');
+  await expect(badge(page)).toHaveText('ScamShield: Likely scam');
+  await expect(page.locator('a:has-text("Data Entry Clerk") + scamshield-badge')).toHaveCount(1);
+  await badge(page).click();
+  await expect(panel(page).locator('.ss-flags q').first()).toHaveText('Registration fee: Rs. 2000');
+});
