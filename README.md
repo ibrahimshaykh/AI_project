@@ -9,6 +9,16 @@ Group 46: Salman Asad (24i-3106), Ibrahim Ahmed (24i-3093).
 
 ![A scam posting after scanning](deliverables/app_result.png)
 
+## Three ways to use it
+
+| | What it is | Where |
+|---|---|---|
+| Web app | Paste a posting, get a verdict and the pushing words | `app.py` (Streamlit) |
+| Chrome extension | A badge on every LinkedIn job, a toolbar paste box and a right-click check | `extension/` |
+| MCP server | Lets an AI assistant check a posting with the same model | `mcp/` |
+
+The extension and the MCP server run the same trained model and red-flag rules in JavaScript, on your own computer.
+
 ## Features
 
 - Verdict (**Likely fraudulent** or **Looks real**) with a fraud probability.
@@ -71,26 +81,47 @@ Logistic Regression is used because it catches more scams: 113 of 142, with 21 r
 
 ## Chrome extension
 
-`extension/` is a Chrome extension that checks a posting on your own computer; the text is not sent anywhere. It shows a badge on LinkedIn job pages, checks selected text from the right-click menu, and checks text pasted into its toolbar window. Besides the model, it looks for red flags such as a request for a fee or for bank details.
+`extension/` is a Chrome extension that checks a posting on your own computer; the text is not sent anywhere.
+
+![Scam job on LinkedIn: red badge, FLAGGED stamp, meter and red flags](deliverables/extension_scam.png)
+
+![Genuine job: lime badge, LOOKS OK, meter at 6%](deliverables/extension_real.png)
+
+![The toolbar window](deliverables/extension_popup.png)
+
+*The pictures use hand-written stand-in pages, not copies of LinkedIn.*
+
+What it does:
+
+- **LinkedIn badge:** a pill under the job title ("Likely scam", "Looks real" or "Unclear"). Click it for the panel: a half-circle fraud meter, the red flags found, and the words that pushed the score. It follows you from job to job, and also works on LinkedIn's newer page layout.
+- **Right-click:** select text on any page and choose "Check with ScamShield".
+- **Toolbar window:** paste any posting, for example from an email, and press Check.
+- **Red flags:** besides the model, simple rules look for a fee demand or bank and card details (these force "Likely scam"), and for ID copies, off-LinkedIn contact and unrealistic pay (warnings only). Anti-fraud notices such as "we will never ask you to pay a fee" are not flagged.
 
 To try it:
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the `extension` folder.
+3. Open any LinkedIn job.
 
 To make the zip for the Chrome Web Store (needs Node.js 22 or newer), run `node scripts/pack_extension.mjs`. It writes `release/scamshield-extension-<version>.zip`.
 
 Its limits, besides those listed under Limitations:
 
 - The red-flag rules can miss scams and can be evaded by rewording.
-- The LinkedIn badge may not appear after moving to a job page inside LinkedIn until you reload. A change to LinkedIn's page design can also stop it.
-- The results table above measures the model on the dataset, not the extension on today's LinkedIn jobs.
+- It runs on all of linkedin.com but reads only `/jobs/` pages. LinkedIn changes its page design from time to time; if the badge stops appearing, update `extension/content/selectors.js`.
+- The results table above measures the model on the dataset, not the extension on today's LinkedIn jobs. It was tried by hand on a few real jobs, and automatic tests use stand-in pages.
 
-It keeps only the last right-click or toolbar check, with its text, on your device. The privacy page is in `release/privacy/`, and `release/CHECKLIST.md` lists the steps left before publishing.
+It keeps only the last right-click or toolbar check, with its text, on your device. The privacy page is in `release/privacy/`, and `release/CHECKLIST.md` lists the steps left before publishing. It is not on the Chrome Web Store yet.
 
 ## MCP server
 
-`mcp/` lets an AI assistant check a posting with the same model and rules, through one tool, `check_job_posting`. There is a local server that runs on your computer, and a Cloudflare Worker in `mcp/worker/` for clients that connect to a URL. Neither is published or deployed yet. Setup, limits and privacy are in [mcp/README.md](mcp/README.md).
+`mcp/` lets an AI assistant (Claude Desktop, Claude Code and others) check a posting with the same model and rules, through one tool, `check_job_posting`. It returns the verdict, the fraud estimate, the red flags and the words that raised the score.
+
+- **Local server:** runs on your computer over stdio (`mcp/bin/stdio.js`).
+- **Online server:** a Cloudflare Worker in `mcp/worker/` for clients that connect to a web address. It keeps no logs of posting text and refuses requests that carry a browser `Origin` header.
+
+Both were tested with a real MCP client: the local server over stdio, and the Worker over HTTP using `wrangler dev` on this computer (scam, genuine, non-English and over-long text, plus the refusals above). Neither is published to npm or deployed to Cloudflare yet, and the Cloudflare free-plan processing limit and real assistants are still untried. Setup, limits and privacy are in [mcp/README.md](mcp/README.md).
 
 ## How the model is exported
 
